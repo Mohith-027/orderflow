@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
+import { Cart } from './Cart'
 
 const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
 const page = { items: [pen], total: 1, page: 0, size: 12 }
@@ -99,4 +100,24 @@ test('dismissing the dialog cancels a late sign-in', async () => {
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(screen.queryByText('late@example.test')).toBeNull()
   expect(screen.getByText('Sign in')).toBeTruthy()
+})
+
+test('requires price review and does not retry a conflicting cart write', async () => {
+  const token = crypto.randomUUID()
+  const basket = { version: 7, subtotalPaise: 3150, items: [{ ...pen, quantity: 2, priceChanged: true }] }
+  fetchApi.mockResolvedValueOnce(json(basket)).mockResolvedValueOnce(json({}, 409))
+  const user = userEvent.setup()
+  render(<Cart token={token} />)
+  await screen.findByText('Subtotal ₹31.50')
+  expect(screen.getByLabelText('Increase Ballpoint pen')).toHaveProperty('disabled', true)
+  await user.click(screen.getByText('Accept updated prices'))
+  await screen.findByText(/Reopen the cart/)
+  expect(fetchApi).toHaveBeenCalledTimes(2)
+  const [url, options] = fetchApi.mock.calls[1]
+  expect(url).toBe('/api/v1/me/cart')
+  expect(options.method).toBe('PUT')
+  expect(new Headers(options.headers).get('Authorization')).toBe('Bearer ' + token)
+  expect(JSON.parse(String(options.body))).toEqual({
+    version: 7, items: [{ sku: pen.sku, quantity: 2, expectedUnitPricePaise: 1575 }],
+  })
 })

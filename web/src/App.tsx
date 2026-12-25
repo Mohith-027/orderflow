@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Cart } from './Cart'
 import { Account } from './Account'
 import { price, request, type Product, type Results, type Session } from './api'
 import { Illustration } from './Illustration'
@@ -34,7 +35,7 @@ function useResource<T>(path: string) {
     reload: () => setRetry(n => n + 1) }
 }
 
-function Details({ sku }: { sku: string }) {
+function Details({ sku, token, openCart }: { sku: string, token?: string, openCart: () => void }) {
   const { data, failed, reload } = useResource<Product>('products/' + encodeURIComponent(sku))
   if (!data) return <div className="p-8"><h2 id="title">{failed ? 'Item unavailable' : 'Loading item…'}</h2>
     {failed && <button onClick={reload}>Try again</button>}</div>
@@ -45,6 +46,7 @@ function Details({ sku }: { sku: string }) {
       <h2 id="title">{data.name}</h2>
       <strong>{price(data.unitPricePaise)} per item</strong>
       <p>Product code · {data.sku}</p>
+      {token && <Cart token={token} product={data} openCart={openCart} />}
     </div>
   </>
 }
@@ -54,14 +56,14 @@ export function App() {
   const [query, setQuery] = useState(defaults)
   const [search, setSearch] = useState('')
   const [session, setSession] = useState<Session>()
-  const [modal, setModal] = useState<'account' | { sku: string }>()
+  const [modal, setModal] = useState<'account' | 'cart' | { sku: string }>()
   const categories = useResource<string[]>('categories')
   const params = new URLSearchParams({ q: query.q, sort: query.sort, page: String(query.page), size: '12' })
   if (query.category) params.set('category', query.category)
   const { data, failed, reload } = useResource<Results>('products?' + params)
   useEffect(() => {
     if (!session) return
-    const timer = setTimeout(() => setSession(undefined), session.expiresAt - Date.now())
+    const timer = setTimeout(() => { setSession(undefined); setModal(undefined) }, session.expiresAt - Date.now())
     return () => clearTimeout(timer)
   }, [session])
 
@@ -77,6 +79,7 @@ export function App() {
       </div>
       {session ? <div className="flex flex-wrap items-center gap-3">
         <span className="break-all">{session.email}</span>
+        {session.role === 'CUSTOMER' && <button className="primary" onClick={() => setModal('cart')}>Cart</button>}
         <button className="outline-btn" onClick={() => setSession(undefined)}>Sign out</button>
       </div> : <button className="primary" onClick={() => setModal('account')}>Sign in</button>}
     </header>
@@ -131,7 +134,12 @@ export function App() {
     </nav>}
     {modal && <Modal close={() => setModal(undefined)}>
       {modal === 'account' ? <Account onSuccess={user => { setSession(user); setModal(undefined) }} />
-        : <Details sku={modal.sku} />}
+        : modal === 'cart' ? <div className="grid gap-5 p-7">
+          <h2 id="title">Your cart</h2>
+          {session && <Cart token={session.token} />}
+        </div>
+        : <Details sku={modal.sku} token={session?.role === 'CUSTOMER' ? session.token : undefined}
+            openCart={() => setModal(current => current === modal ? 'cart' : current)} />}
     </Modal>}
   </main>
 }

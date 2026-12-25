@@ -35,10 +35,23 @@ try {
     await dialog.getByLabel('Password').fill(password)
     await dialog.getByRole('button', { name: action, exact: true }).click()
     await page.getByText(email).waitFor()
+    if (action === 'Create account') {
+      await page.getByText('Ballpoint pen').click()
+      await dialog.getByRole('button', { name: 'Add to cart' }).click()
+      await dialog.getByText('Subtotal ₹15.75').waitFor()
+      await dialog.getByLabel('Increase Ballpoint pen').click()
+      await dialog.getByText('Subtotal ₹31.50').waitFor()
+    } else {
+      await page.getByRole('button', { name: 'Cart', exact: true }).click()
+      await dialog.getByText('Subtotal ₹31.50').waitFor()
+      await dialog.getByLabel('Remove Ballpoint pen').click()
+      await dialog.getByText('Your cart is empty.').waitFor()
+    }
+    await dialog.getByLabel('Close').click()
     await page.getByRole('button', { name: 'Sign out' }).click()
   }
   assert.deepEqual(errors, [])
-  console.log('Storefront browsing, registration and login passed.')
+  console.log('Storefront browsing, registration, login and persistent cart passed.')
 } finally {
   await browser?.close()
   await server.close()
