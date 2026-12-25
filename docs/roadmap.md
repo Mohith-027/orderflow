@@ -17,7 +17,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 
 ## Checkout · 27–28 December
 
-- [ ] Reserve inventory transactionally. Compare locking approaches and atomic updates. Prove that concurrent requests cannot oversell the last unit.
+- [x] [Reserve inventory transactionally](inventory.md). Compare locking approaches and atomic updates. Prove that concurrent requests cannot oversell the last unit.
 - [ ] Add the customer cart, Redis caching, expiry and checkout price checks. Exercise distributed locking and stale-cache recovery.
 - [ ] Place an order once per idempotency key. Snapshot prices, enforce ownership and verify retries.
 - [ ] Implement simulated payment success, timeout, rejection and refunds. Handle duplicate callbacks.
