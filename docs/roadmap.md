@@ -12,8 +12,8 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Add Spring Security, JWT, OAuth2 resource server and role-based access. Verify anonymous, forbidden and successful requests, including cross-account access.
 - [x] Manage customer profiles, addresses and preferences. Provide consistent API validation and problem responses.
 - [x] Implement categories, product search, filters, sorting, pagination and admin updates with optimistic locking.
-- [ ] Include Spring Batch product import.
-- [ ] Start the React, TypeScript and Tailwind storefront with sign-in, product browsing, search and item details.
+- [x] Include [Spring Batch product import](accounts.md#import-new-products).
+- [x] Start the React, TypeScript and Tailwind storefront with sign-in, product browsing, search and item details.
 
 ## Checkout · 27–28 December
 

@@ -22,12 +22,27 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Build and run the sample and PostgreSQL test suites
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Test and build the storefront
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+      - name: Build and run the sample, PostgreSQL and browser suites
         env:
           ORDERFLOW_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/orderflow_test
         run: |
           export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
-          trap 'docker compose down' EXIT
+          trap 'if [ -n "${api_pid:-}" ]; then kill "$api_pid" || true; fi; docker compose down' EXIT
           docker compose up -d --wait postgres
           docker compose exec -T postgres createdb -U orderflow orderflow_test
           ./gradlew --no-daemon clean build postgresTest
+          java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=postgres &
+          api_pid=$!
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/actuator/health
+          npm --prefix web run smoke

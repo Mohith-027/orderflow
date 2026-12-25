@@ -1,0 +1,102 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { App } from './App'
+
+const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
+const page = { items: [pen], total: 1, page: 0, size: 12 }
+const json = (value: unknown, status = 200) => Response.json(value, { status })
+const fetchApi = vi.fn<(url: string, options: RequestInit) => Promise<Response>>()
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchApi)
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  fetchApi.mockReset()
+})
+
+test('encodes filters, resets pagination and loads a fresh product price', async () => {
+  fetchApi.mockImplementation(async url => {
+    if (url.endsWith('/categories')) return json(['stationery'])
+    if (url.endsWith('/products/PEN-01')) return json({ ...pen, unitPricePaise: 1800 })
+    if (url.includes('q=pen+%26+pad')) return json({ ...page, items: [], total: 0 })
+    return json({ ...page, total: 13, page: url.includes('page=1') ? 1 : 0 })
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByText('Next'))
+  await screen.findByText(/Page 2 of 2/)
+  await user.click(screen.getByText('stationery', { selector: 'button' }))
+  await screen.findByText(/Page 1 of 2/)
+  await user.selectOptions(screen.getByLabelText('Sort products'), 'PRICE_ASC')
+  await user.type(screen.getByRole('searchbox'), 'pen & pad{Enter}')
+  await screen.findByText(/No matching items/)
+  expect(fetchApi.mock.calls.at(-1)?.[0]).toBe('/api/v1/products?q=pen+%26+pad&sort=PRICE_ASC&page=0&size=12&category=stationery')
+  await user.click(screen.getByText('Reset filters'))
+  await user.click(await screen.findByText('₹15.75'))
+  const dialog = within(screen.getByRole('dialog'))
+  await dialog.findByText('₹18.00 per item')
+  await user.click(dialog.getByLabelText('Close'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('recovers from catalogue failure and ignores a late response', async () => {
+  let resolveSlow!: (response: Response) => void
+  const slow = new Promise<Response>(resolve => { resolveSlow = resolve })
+  fetchApi.mockResolvedValueOnce(json([])).mockResolvedValueOnce(json({}, 503))
+    .mockReturnValueOnce(slow).mockResolvedValueOnce(json(page))
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByText('Try again'))
+  await user.type(screen.getByRole('searchbox'), 'pen{Enter}')
+  await screen.findByText(pen.name)
+  resolveSlow(json({ ...page, items: [] }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(screen.getByText(pen.name)).toBeTruthy()
+})
+
+test('handles rejected login, sends the bearer only to me and signs out', async () => {
+  const token = crypto.randomUUID()
+  fetchApi.mockResolvedValueOnce(json([])).mockResolvedValueOnce(json(page))
+    .mockResolvedValueOnce(json({}, 401)).mockResolvedValueOnce(json({ accessToken: token, expiresIn: 900 }))
+    .mockResolvedValueOnce(json({ email: 'demo@example.test', role: 'CUSTOMER' }))
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByText('Sign in'))
+  const form = within(screen.getByRole('dialog'))
+  await user.type(form.getByLabelText('Email'), 'demo@example.test')
+  await user.type(form.getByLabelText('Password'), crypto.randomUUID())
+  const submit = form.getByRole('button', { name: 'Sign in' })
+  await user.click(submit)
+  await form.findByText(/Check your email/)
+  await user.click(submit)
+  await screen.findByText('demo@example.test')
+  expect(fetchApi.mock.calls[4]).toMatchObject(['/api/v1/me', { headers: { Authorization: 'Bearer ' + token } }])
+  expect(fetchApi.mock.calls.slice(0, 4).every(([, options]) => !new Headers(options.headers).has('Authorization'))).toBe(true)
+  expect(localStorage.length + sessionStorage.length).toBe(0)
+  await user.click(screen.getByText('Sign out'))
+  expect(screen.queryByText('demo@example.test')).toBeNull()
+})
+
+test('dismissing the dialog cancels a late sign-in', async () => {
+  let complete!: (response: Response) => void
+  const pending = new Promise<Response>(resolve => { complete = resolve })
+  fetchApi.mockResolvedValueOnce(json([])).mockResolvedValueOnce(json(page))
+    .mockResolvedValueOnce(json({ accessToken: crypto.randomUUID(), expiresIn: 900 })).mockReturnValueOnce(pending)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByText('Sign in'))
+  const form = within(screen.getByRole('dialog'))
+  await user.type(form.getByLabelText('Email'), 'late@example.test')
+  await user.type(form.getByLabelText('Password'), crypto.randomUUID())
+  await user.click(form.getByRole('button', { name: 'Sign in' }))
+  await user.click(form.getByLabelText('Close'))
+  complete(json({ email: 'late@example.test', role: 'CUSTOMER' }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(screen.queryByText('late@example.test')).toBeNull()
+  expect(screen.getByText('Sign in')).toBeTruthy()
+})

@@ -39,3 +39,13 @@ Read the current product and send PUT `/api/v1/admin/products/PEN-01` with an ad
 ```
 
 A changed row returns the incremented version. On 409, reload the product and review the newer data before editing. Quotes use current prices.
+
+### Import new products
+
+As an admin, POST JSON to `/api/v1/admin/products/import` with your bearer token.
+
+```json
+{"products":[{"sku":"STAND-01","name":"Desk stand","category":"office","unitPricePaise":35000}]}
+```
+
+Expect 201 and `{"imported":1}`. Verify with GET `/api/v1/products/STAND-01`. A synchronous Spring Batch tasklet writes 1–500 new products in one transaction. A duplicate within the request or invalid field returns 400. An existing SKU returns 409 and rolls back the entire import. Use the versioned PUT endpoint for edits. Each job has isolated, in-memory metadata and no restart history. After a lost response, check the catalogue before retrying.
