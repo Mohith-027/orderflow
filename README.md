@@ -2,7 +2,9 @@
 
 A Spring Boot order management application, starting with the first question at checkout. **What will these items cost?**
 
-The working API accepts product codes and quantities, looks up prices in a sample catalogue and returns an itemised quote in Indian rupees. It runs locally with Java 21. No database, API key or Docker setup is needed to try a quote.
+The API accepts product codes and quantities and returns an itemised quote in Indian rupees. Try it with the in-memory sample catalogue or switch to PostgreSQL with Spring Data JPA and Flyway. The sample mode runs on Java 21 without Docker or an API key.
+
+[Windows setup and PostgreSQL guide](docs/local-setup.md) · [HTTP examples](docs/quotes.http) · [Development roadmap](docs/roadmap.md)
 
 ## Run locally
 
@@ -60,7 +62,7 @@ The sample catalogue contains `MUG-01` (₹249.50), `PEN-01` (₹15.75) and `BOO
 
 ## Inside the application
 
-Spring MVC routes the request to `QuoteController`. Jakarta Validation checks the request before `QuoteService` calculates the price. The service receives a `PriceCatalogue` through its constructor, so its tests can substitute a price lookup without loading Spring. A database adapter can replace `SampleCatalogue` without changing the HTTP contract.
+Spring MVC routes the request to `QuoteController`. Jakarta Validation checks the request before `QuoteService` calculates the price. The service receives a `PriceCatalogue` through its constructor, so its tests can substitute a price lookup without loading Spring. The `postgres` profile replaces `SampleCatalogue` with `PostgresCatalogue`. A single query loads the requested prices. The response preserves the original item order.
 
 Money stays in integer paise through multiplication and addition. A client can choose quantities only. Prices come from the server. Rejecting duplicate SKUs keeps a caller from splitting a line to bypass the quantity limit.
 

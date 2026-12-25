@@ -22,5 +22,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Compile, run tests and package the Spring Boot application
-        run: ./gradlew --no-daemon clean build
+      - name: Build and run the sample and PostgreSQL test suites
+        env:
+          ORDERFLOW_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/orderflow_test
+        run: |
+          export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose down' EXIT
+          docker compose up -d --wait postgres
+          docker compose exec -T postgres createdb -U orderflow orderflow_test
+          ./gradlew --no-daemon clean build postgresTest

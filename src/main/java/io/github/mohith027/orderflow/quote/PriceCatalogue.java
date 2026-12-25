@@ -1,8 +1,9 @@
 package io.github.mohith027.orderflow.quote;
 
-import java.util.OptionalLong;
+import java.util.Map;
+import java.util.Set;
 
 @FunctionalInterface
 interface PriceCatalogue {
-    OptionalLong unitPricePaise(String sku);
+    Map<String, Long> pricesInPaise(Set<String> skus);
 }
