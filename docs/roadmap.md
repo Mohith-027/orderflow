@@ -23,7 +23,8 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [ ] Place an order once per idempotency key. Snapshot prices, enforce ownership and verify retries.
 - [ ] Implement simulated payment success, timeout, rejection and refunds. Handle duplicate callbacks.
 - [ ] Coordinate the checkout saga. Release inventory or compensate payments on failure. Schedule expiry of abandoned reservations and orders.
-- [ ] Connect customer cart, address selection, checkout, payment status and order history screens to the APIs.
+- [x] Connect the customer cart screen and verify persistence through sign-out and sign-in.
+- [ ] Connect address selection, checkout, payment status and order history screens to the APIs.
 
 ## Fulfilment and full-stack acceptance · 29–30 December
 

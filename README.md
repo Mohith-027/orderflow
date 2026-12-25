@@ -84,6 +84,6 @@ npm run build
 npm run dev
 ```
 
-Open the local Vite URL, search for `PEN-01` and open the item to read the current price. Choose **Sign in** and **Create account** with synthetic credentials. The demo holds the access token in memory and signs out on reload, expiry or explicit sign-out. Vite proxies `/api` to Spring Boot. Serve the production build behind the same origin as the API.
+Open the local Vite URL, search for `PEN-01` and open the item to read the current price. Choose **Sign in** and **Create account** with synthetic credentials. Open a product as a customer, choose **Add to cart**, adjust the quantity, then sign out and sign in to see your saved [cart](docs/accounts.md#customer-cart). The demo holds the access token in memory and signs out on reload, expiry or explicit sign-out. Vite proxies `/api` to Spring Boot. Serve the production build behind the same origin as the API.
 
 Vitest uses simulated HTTP responses. To exercise the production build in a browser, run `npm run smoke` from `web` after building with the backend running against a **disposable, freshly seeded** database. This creates a synthetic customer. Set `CHROME_BIN` to your Chrome or Chromium executable if it differs from `/usr/bin/google-chrome`. The smoke test starts its own preview server on port 4173.
