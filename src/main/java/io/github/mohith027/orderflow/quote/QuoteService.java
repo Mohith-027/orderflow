@@ -18,15 +18,19 @@ class QuoteService {
 
     Quote calculate(QuoteRequest request) {
         Set<String> seen = new HashSet<>();
-        List<Quote.Line> lines = new ArrayList<>();
-        long subtotal = 0;
         for (var item : request.items()) {
             if (!seen.add(item.sku())) {
                 throw new InvalidQuoteException("Duplicate SKU " + item.sku() + ". Use one line per SKU.");
             }
-
-            long price = catalogue.unitPricePaise(item.sku())
-                    .orElseThrow(() -> new InvalidQuoteException("Unknown SKU " + item.sku() + "."));
+        }
+        var prices = catalogue.pricesInPaise(seen);
+        List<Quote.Line> lines = new ArrayList<>();
+        long subtotal = 0;
+        for (var item : request.items()) {
+            Long price = prices.get(item.sku());
+            if (price == null) {
+                throw new InvalidQuoteException("Unknown SKU " + item.sku() + ".");
+            }
             long lineTotal = Math.multiplyExact(price, item.quantity());
             subtotal = Math.addExact(subtotal, lineTotal);
             lines.add(new Quote.Line(item.sku(), item.quantity(), price, lineTotal));

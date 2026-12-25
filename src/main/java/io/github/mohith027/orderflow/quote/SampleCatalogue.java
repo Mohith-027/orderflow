@@ -1,11 +1,14 @@
 package io.github.mohith027.orderflow.quote;
 
 import java.util.Map;
-import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile("!postgres")
 class SampleCatalogue implements PriceCatalogue {
 
     private static final Map<String, Long> PRICES_IN_PAISE = Map.of(
@@ -14,8 +17,9 @@ class SampleCatalogue implements PriceCatalogue {
             "PEN-01", 1_575L);
 
     @Override
-    public OptionalLong unitPricePaise(String sku) {
-        Long price = PRICES_IN_PAISE.get(sku);
-        return price == null ? OptionalLong.empty() : OptionalLong.of(price);
+    public Map<String, Long> pricesInPaise(Set<String> skus) {
+        return skus.stream()
+                .filter(PRICES_IN_PAISE::containsKey)
+                .collect(Collectors.toUnmodifiableMap(sku -> sku, PRICES_IN_PAISE::get));
     }
 }

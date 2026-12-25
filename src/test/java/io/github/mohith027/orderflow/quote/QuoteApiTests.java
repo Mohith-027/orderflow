@@ -71,7 +71,7 @@ class QuoteApiTests {
                 .andExpect(jsonPath("$.detail").value("Unknown SKU UNKNOWN."));
     }
 
-    private ResultActions submit(String body) throws Exception {
+    ResultActions submit(String body) throws Exception {
         return mvc.perform(post("/api/v1/quotes").contentType(MediaType.APPLICATION_JSON).content(body));
     }
 }
