@@ -8,10 +8,11 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Calculate an INR quote using server-side prices. Reject duplicate SKUs and invalid inputs.
 - [x] Add PostgreSQL, Flyway and a sample mode. Verify fresh migration and a repeat startup.
 - [x] Load prices with Spring Data JPA in one query. Check price and SKU constraints and exercise the quote contract against both catalogues.
-- [ ] Register users with validation, unique emails and password hashing. Return safe account fields.
-- [ ] Add Spring Security, JWT, OAuth2 and role-based access. Verify anonymous, forbidden and successful requests, including cross-account access.
-- [ ] Manage customer profiles, addresses and preferences. Provide consistent API validation and problem responses.
-- [ ] Implement categories, product search, filters, sorting, pagination and admin updates with optimistic locking. Include Spring Batch product import.
+- [x] Register users with validation, unique emails and password hashing. Return safe account fields.
+- [x] Add Spring Security, JWT, OAuth2 resource server and role-based access. Verify anonymous, forbidden and successful requests, including cross-account access.
+- [x] Manage customer profiles, addresses and preferences. Provide consistent API validation and problem responses.
+- [x] Implement categories, product search, filters, sorting, pagination and admin updates with optimistic locking.
+- [ ] Include Spring Batch product import.
 - [ ] Start the React, TypeScript and Tailwind storefront with sign-in, product browsing, search and item details.
 
 ## Checkout · 27–28 December
