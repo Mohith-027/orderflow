@@ -4,7 +4,7 @@ A Spring Boot order management application, starting with the first question at 
 
 The API accepts product codes and quantities and returns an itemised quote in Indian rupees. Try it with the in-memory sample catalogue or switch to PostgreSQL with Spring Data JPA and Flyway. The sample mode runs on Java 21 without Docker or an API key.
 
-[Windows setup and PostgreSQL guide](docs/local-setup.md) · [HTTP examples](docs/quotes.http) · [Development roadmap](docs/roadmap.md)
+[Windows setup and PostgreSQL guide](docs/local-setup.md) · [Accounts](docs/accounts.md) · [HTTP examples](docs/quotes.http) · [Development roadmap](docs/roadmap.md)
 
 ## Run locally
 
