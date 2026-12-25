@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
+import io.github.mohith027.orderflow.cart.Carts.Item;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +27,7 @@ class CartController {
     }
 
     record Edit(@NotNull @Min(0) Long version,
-                @NotNull @Size(max = 20) List<@NotNull @Valid Carts.Item> items) {}
+                @NotNull @Size(max = 20) List<@NotNull @Valid Item> items) {}
 
     @GetMapping
     Carts.Cart read(Principal user) {
