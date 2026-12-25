@@ -1,0 +1,27 @@
+@host = http://localhost:8080
+
+### Application health
+GET {{host}}/actuator/health
+
+### Expect 200 and subtotalPaise of 54625
+POST {{host}}/api/v1/quotes
+Content-Type: application/json
+
+{
+  "items": [
+    {"sku": "MUG-01", "quantity": 2},
+    {"sku": "PEN-01", "quantity": 3}
+  ]
+}
+
+### A client-supplied price should return 400
+POST {{host}}/api/v1/quotes
+Content-Type: application/json
+
+{"items":[{"sku":"BOOK-01","quantity":1,"unitPricePaise":1}]}
+
+### An unknown SKU should return 422
+POST {{host}}/api/v1/quotes
+Content-Type: application/json
+
+{"items":[{"sku":"MISSING","quantity":1}]}
