@@ -13,7 +13,9 @@ export function Account({ onSuccess }: { onSuccess: (session: Session) => void }
     setBusy(true)
     setError('')
     try {
-      onSuccess(await authenticate(String(data.get('email')), String(data.get('password')), register))
+      const form = event.currentTarget
+      const session = await authenticate(String(data.get('email')), String(data.get('password')), register)
+      if (form.isConnected) onSuccess(session)
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0
       setError(status === 401 ? 'Check your email and password.'

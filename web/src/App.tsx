@@ -67,7 +67,14 @@ export function App() {
 
   return <main className="mx-auto max-w-6xl px-5 sm:px-10">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-black/15 py-5">
-      <div className="brand"><span aria-hidden="true">↗</span> OrderFlow</div>
+      <div className="brand flex items-center gap-1">
+        <span aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <path d="M5 19 19 5M6 5h13v13" />
+          </svg>
+        </span>
+        OrderFlow
+      </div>
       {session ? <div className="flex flex-wrap items-center gap-3">
         <span className="break-all">{session.email}</span>
         <button className="outline-btn" onClick={() => setSession(undefined)}>Sign out</button>

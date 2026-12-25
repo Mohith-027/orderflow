@@ -81,3 +81,22 @@ test('handles rejected login, sends the bearer only to me and signs out', async 
   await user.click(screen.getByText('Sign out'))
   expect(screen.queryByText('demo@example.test')).toBeNull()
 })
+
+test('dismissing the dialog cancels a late sign-in', async () => {
+  let complete!: (response: Response) => void
+  const pending = new Promise<Response>(resolve => { complete = resolve })
+  fetchApi.mockResolvedValueOnce(json([])).mockResolvedValueOnce(json(page))
+    .mockResolvedValueOnce(json({ accessToken: crypto.randomUUID(), expiresIn: 900 })).mockReturnValueOnce(pending)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(screen.getByText('Sign in'))
+  const form = within(screen.getByRole('dialog'))
+  await user.type(form.getByLabelText('Email'), 'late@example.test')
+  await user.type(form.getByLabelText('Password'), crypto.randomUUID())
+  await user.click(form.getByRole('button', { name: 'Sign in' }))
+  await user.click(form.getByLabelText('Close'))
+  complete(json({ email: 'late@example.test', role: 'CUSTOMER' }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(screen.queryByText('late@example.test')).toBeNull()
+  expect(screen.getByText('Sign in')).toBeTruthy()
+})
