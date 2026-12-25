@@ -49,3 +49,17 @@ As an admin, POST JSON to `/api/v1/admin/products/import` with your bearer token
 ```
 
 Expect 201 and `{"imported":1}`. Verify with GET `/api/v1/products/STAND-01`. A synchronous Spring Batch tasklet writes 1–500 new products in one transaction. A duplicate within the request or invalid field returns 400. An existing SKU returns 409 and rolls back the entire import. Use the versioned PUT endpoint for edits. Each job has isolated, in-memory metadata and no restart history. After a lost response, check the catalogue before retrying.
+
+## Customer cart
+
+With a customer bearer token GET `/api/v1/me/cart`. A new or expired cart has version 0, no items and a zero subtotal. To replace it, PUT the complete list to the same URL. Use the version from GET and prices the customer has reviewed.
+
+```json
+{"version":0,"items":[{"sku":"PEN-01","quantity":2,"expectedUnitPricePaise":1575}]}
+```
+
+A fresh catalogue returns 3150 paise. Save the returned version for the next edit. Send an empty list to clear the cart. Up to 20 distinct products are allowed, with 1–99 units each. The server calculates the subtotal from current prices. If another tab edits the cart, a price changes or a SKU disappears, the write returns 409 and preserves the previous cart. Reload and review before resubmitting. GET flags changed lines with `priceChanged`.
+
+Carts expire seven days after the last successful write. Expired rows are ignored and replaced on the next edit. Adding an item does not reserve stock. The internal `Carts.forCheckout` method requires an active transaction and locks the cart and current product prices for the order service. It rejects empty, stale, expired and repriced carts. Order placement and Redis integration are still pending.
+
+Verify with `./gradlew postgresTest --tests '*CartApiTests'` on the [disposable database](local-setup.md).
