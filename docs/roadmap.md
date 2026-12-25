@@ -1,29 +1,49 @@
 # OrderFlow development roadmap
 
-Start with one Spring Boot application organised by feature. Each step should leave a working API, a reproducible test, and an example for any new endpoint. Extract a service only when a clear boundary and a failure scenario justify it.
+OrderFlow starts as a Spring Boot application organised by feature. The full-stack target is **30 December 2026**. AI integration and final acceptance are targeted for **4 January 2027**. Each completed feature needs working code, repeatable tests and an example or a documented way to verify it.
 
-## Foundation
+## Foundation and storefront · 25–26 December
 
 - [x] Bootstrap Java 21 and Spring Boot with Gradle, a health check and automated tests.
 - [x] Calculate an INR quote using server-side prices. Reject duplicate SKUs and invalid inputs.
-- [ ] Add an opt-in local PostgreSQL profile and a Flyway migration for the catalogue. Test a clean database and a repeat startup. Preserve the quick-start experience.
-- [ ] Implement a database-backed price catalogue. Check price and SKU constraints and run the quote contract against both adapters.
-- [ ] Introduce account registration with validation, unique emails and password hashing. Return only safe account fields.
-- [ ] Secure customer and admin operations with Spring Security. Test anonymous, forbidden and successful requests.
-- [ ] Add product search and admin updates with pagination and optimistic locking.
+- [x] Add PostgreSQL, Flyway and a sample mode. Verify fresh migration and a repeat startup.
+- [x] Load prices with Spring Data JPA in one query. Check price and SKU constraints and exercise the quote contract against both catalogues.
+- [ ] Register users with validation, unique emails and password hashing. Return safe account fields.
+- [ ] Add Spring Security, JWT, OAuth2 and role-based access. Verify anonymous, forbidden and successful requests, including cross-account access.
+- [ ] Manage customer profiles, addresses and preferences. Provide consistent API validation and problem responses.
+- [ ] Implement categories, product search, filters, sorting, pagination and admin updates with optimistic locking. Include Spring Batch product import.
+- [ ] Start the React, TypeScript and Tailwind storefront with sign-in, product browsing, search and item details.
 
-## Order lifecycle
+## Checkout · 27–28 December
 
-1. Reserve stock transactionally and prove that concurrent requests cannot oversell the last unit.
-2. Add a customer cart, expiration rules and a checkout price check. Evaluate Redis for short-lived state.
-3. Place an order once per idempotency key. Snapshot unit prices and verify retries and ownership.
-4. Simulate payment success, timeout and rejection. Release inventory on failure and test duplicate callbacks.
-5. Publish order events with an outbox. Add Kafka consumers with deduplication, retries and dead-letter handling.
-6. Track dispatch, delivery, cancellation and refunds. Test valid transitions and record an audit trail.
+- [ ] Reserve inventory transactionally. Compare locking approaches and atomic updates. Prove that concurrent requests cannot oversell the last unit.
+- [ ] Add the customer cart, Redis caching, expiry and checkout price checks. Exercise distributed locking and stale-cache recovery.
+- [ ] Place an order once per idempotency key. Snapshot prices, enforce ownership and verify retries.
+- [ ] Implement simulated payment success, timeout, rejection and refunds. Handle duplicate callbacks.
+- [ ] Coordinate the checkout saga. Release inventory or compensate payments on failure. Schedule expiry of abandoned reservations and orders.
+- [ ] Connect customer cart, address selection, checkout, payment status and order history screens to the APIs.
 
-## Full-stack milestones
+## Fulfilment and full-stack acceptance · 29–30 December
 
-- Measure slow queries and concurrency under repeatable load. Add indexes and observability based on measurements.
-- Build a React and TypeScript dashboard for customers and operators. Exercise the quote-to-delivery flow end to end.
-- Add an optional read-only Spring AI summary of order events. A provider outage must leave core operations available.
-- Document local deployment, operational checks and recovery. Use only synthetic data and simulated payments.
+- [ ] Publish order events via a transactional outbox. Exercise Kafka consumers, deduplication, retries and dead-letter handling.
+- [ ] Track shipments, cancellation, delivery, returns and refunds. Enforce valid transitions and record an audit trail.
+- [ ] Add asynchronous order notifications with local test delivery. Provide customer tracking and operator controls.
+- [ ] Complete the React admin dashboard for products, inventory, orders and fulfilment. Test empty, error and unauthorised states.
+- [ ] Integrate Spring Cloud Gateway routing, authentication, rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
+- [ ] Use AOP logging, correlation IDs, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
+- [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage. Track the 90% core-logic target, SonarQube checks and CI status.
+- [ ] Supply OpenAPI/Swagger, architecture and recovery docs, Docker setup and an AWS deployment guide for EC2, RDS and S3. Distinguish local verification from any live deployment.
+- [ ] Verify the entire browser journey from a clean setup. A customer should be able to order, an operator to dispatch and a customer to track delivery. Verify payment failure, retry and refund paths with AI disabled.
+
+## Spring AI · 31 December–3 January
+
+- [ ] Offer natural-language shopping recommendations grounded in available products and current prices.
+- [ ] Explain delays and order status using the signed-in customer's actual order events.
+- [ ] Summarise sales and inventory from authorised, deterministic admin reports.
+- [ ] Answer support questions using retrieval over product and return policies with pgvector, embeddings and source citations. Abstain when evidence is missing.
+- [ ] Connect all four capabilities to the UI. Check role boundaries, read-only tools, missing evidence, provider outages and timeouts. Keep core checkout independent of AI.
+
+## Final acceptance · 4 January
+
+- [ ] Repeat the clean install, customer and operator journeys, failure recovery and AI checks. Identify which tests used a real provider and which used a stub.
+- [ ] Fix regressions, document the demo and record test evidence, remaining limitations and release notes.
