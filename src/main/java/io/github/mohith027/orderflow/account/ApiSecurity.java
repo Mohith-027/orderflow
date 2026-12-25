@@ -94,7 +94,8 @@ class ApiSecurity {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/categories",
+                                "/api/v1/products", "/api/v1/products/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/quotes", "/api/v1/accounts",
                                 "/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

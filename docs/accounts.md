@@ -21,3 +21,21 @@ GET `/me/addresses` to list saved Indian addresses. POST the example below to cr
 ```
 
 Malformed or incomplete requests return 400 with a problem response. Put the six-digit PIN in a string. These addresses are editable. Checkout must snapshot the selected address before fulfilment.
+
+## Catalogue and administration
+
+Public PostgreSQL endpoints include GET `/categories`, GET `/products/{sku}` and GET `/products`. Try `/api/v1/products?q=pen&category=stationery&minPaise=100&maxPaise=2000&sort=PRICE_ASC&page=0&size=10`. Search matches literal text in names and SKUs, ignoring case. Prices include both bounds. Sort options are NAME (default), PRICE_ASC and PRICE_DESC, with SKU as the tie-breaker. Pages start at zero and contain up to 100 items. The response includes `items`, `total`, `page` and `size`.
+
+For a disposable local demo, register a separate synthetic operator, then run the following SQL only on the demo database. The next request uses the new role.
+
+```sql
+UPDATE accounts SET role = 'ADMIN' WHERE email = 'operator@example.test';
+```
+
+Read the current product and send PUT `/api/v1/admin/products/PEN-01` with an admin bearer token and the version you just read. Example for a fresh catalogue
+
+```json
+{"name":"Demo pen","category":"stationery","unitPricePaise":1650,"version":0}
+```
+
+A changed row returns the incremented version. On 409, reload the product and review the newer data before editing. Quotes use current prices.

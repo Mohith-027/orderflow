@@ -20,6 +20,9 @@ public class Product {
     @Column(name = "unit_price_paise", nullable = false)
     private long unitPricePaise;
 
+    @Column(nullable = false, length = 40)
+    private String category;
+
     @Version
     private long version;
 
@@ -36,6 +39,16 @@ public class Product {
 
     public long getUnitPricePaise() {
         return unitPricePaise;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    void revise(String name, String category, long unitPricePaise) {
+        this.name = name;
+        this.category = category;
+        this.unitPricePaise = unitPricePaise;
     }
 
     public long getVersion() {
