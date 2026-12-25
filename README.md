@@ -71,3 +71,19 @@ Money stays in integer paise through multiplication and addition. A client can c
 Run `./gradlew test` for service tests and Spring MVC integration tests. Gradle writes the HTML report to `build/reports/tests/test/index.html`.
 
 See the [development roadmap](docs/roadmap.md) for the plan covering persistence, security, inventory reservations and fulfilment.
+
+## Storefront
+
+Start the [PostgreSQL profile](docs/local-setup.md) on port 8080. In another terminal use Node.js 24 and run the following from the repository root.
+
+```sh
+cd web
+npm ci --ignore-scripts
+npm test
+npm run build
+npm run dev
+```
+
+Open the local Vite URL, search for `PEN-01` and open the item to read the current price. Choose **Sign in** and **Create account** with synthetic credentials. The demo holds the access token in memory and signs out on reload, expiry or explicit sign-out. Vite proxies `/api` to Spring Boot. Serve the production build behind the same origin as the API.
+
+Vitest uses simulated HTTP responses. To exercise the production build in a browser, run `npm run smoke` from `web` after building with the backend running against a **disposable, freshly seeded** database. This creates a synthetic customer. Set `CHROME_BIN` to your Chrome or Chromium executable if it differs from `/usr/bin/google-chrome`. The smoke test starts its own preview server on port 4173.

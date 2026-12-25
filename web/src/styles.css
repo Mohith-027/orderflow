@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@layer base {
+  body { background: #fcfbf7; color: #172f33; font-family: system-ui, sans-serif; }
+  h1, h2 { font-family: Georgia, serif; letter-spacing: -.045em; line-height: 1.1; }
+  h1 { font-size: clamp(2.3rem, 5vw, 4rem); margin-top: .6rem; }
+  h2 { font-size: 2.1rem; overflow-wrap: anywhere; }
+  button, select { cursor: pointer; font-weight: 550; }
+  button:disabled { cursor: default; opacity: .5; }
+  :focus-visible { outline: 3px solid #28649a; outline-offset: 3px; }
+  input, select { border: 1px solid #b9c3be; border-radius: .7rem; background: white; padding: .65rem .9rem; }
+  input { display: block; width: 100%; min-width: 0; }
+  label input { margin-top: .35rem; }
+  [role=alert] { color: #972c13; }
+  [role=alert] button, [role=status] button { text-decoration: underline; }
+  dialog { color: inherit; margin: auto; width: min(92vw, 26rem); border-radius: 1.3rem; }
+  dialog::backdrop { background: #09232788; }
+}
+.brand { font-size: 1.35rem; letter-spacing: -.055em; font-weight: 750; }
+.brand span, .close { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; }
+.brand span { background: #fca575; margin-right: .2rem; }
+.close { position: absolute; right: .8rem; top: .8rem; background: #f3f4f1; font-size: 1.4rem; }
+.primary, .outline-btn { border-radius: 2rem; padding: .65rem 1.2rem; }
+.outline-btn { border: 1px solid #c5cdc7; }
+.primary, [aria-pressed=true] { background: #173b38; color: white; }
+.primary:hover, .outline-btn:hover { background: #2d5955; color: white; }
+.eyebrow { text-transform: uppercase; letter-spacing: .15em; color: #536661; font-size: .75rem; font-weight: 650; }
+.product { overflow-wrap: anywhere; }
+.art { overflow: hidden; border-radius: 1rem; }
+.art svg { width: 100%; transition: transform .25s ease; }
+.peach { background: #f6e1cd; }
+.sage { background: #dfead8; }
+.sky { background: #dfe9ef; }
+@media (prefers-reduced-motion: no-preference) {
+  .product:hover svg { transform: scale(1.05); }
+}
