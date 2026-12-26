@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Notifications } from './Notifications'
 import { Admin } from './Admin'
 import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
@@ -58,7 +59,7 @@ export function App() {
   const [query, setQuery] = useState(defaults)
   const [search, setSearch] = useState('')
   const [session, setSession] = useState<Session>()
-  const [modal, setModal] = useState<'account' | 'cart' | 'orders' | 'admin' | { sku: string } | { version: number, subtotal: number } | { orderId: string }>()
+  const [modal, setModal] = useState<'account' | 'cart' | 'orders' | 'admin' | 'notifications' | { sku: string } | { version: number, subtotal: number } | { orderId: string }>()
   const categories = useResource<string[]>('categories')
   const params = new URLSearchParams({ q: query.q, sort: query.sort, page: String(query.page), size: '12' })
   if (query.category) params.set('category', query.category)
@@ -83,6 +84,7 @@ export function App() {
         <span className="break-all">{session.email}</span>
         {session.role === 'CUSTOMER' && <>
           <button className="outline-btn" onClick={() => setModal('orders')}>Orders</button>
+          <button className="outline-btn" onClick={() => setModal('notifications')}>Notifications</button>
           <button className="primary" onClick={() => setModal('cart')}>Cart</button>
         </>}
         {session.role === 'ADMIN' && <button className="outline-btn" onClick={() => setModal('admin')}>Admin dashboard</button>}
@@ -144,6 +146,8 @@ export function App() {
           <h2 id="title">Your cart</h2>
           {session && <Cart token={session.token} checkout={(version, subtotal) => setModal({ version, subtotal })} />}
         </div>
+        : modal === 'notifications' && session?.role === 'CUSTOMER' ?
+          <Notifications token={session.token} openOrder={orderId => setModal({ orderId })} />
         : modal === 'admin' && session?.role === 'ADMIN' ? <Admin token={session.token} />
         : modal === 'orders' && session ? <OrderHistory token={session.token} />
         : typeof modal === 'object' && 'version' in modal && session ?

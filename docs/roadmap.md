@@ -28,9 +28,9 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 
 ## Fulfilment and full-stack acceptance · 29–30 December
 
-- [ ] Publish order events via a transactional outbox. Exercise Kafka consumers, deduplication, retries and dead-letter handling.
+- [x] Publish [order events via a transactional outbox](events.md). Exercise Kafka consumers, deduplication, retries and dead-letter handling.
 - [x] [Track shipments, cancellation, delivery, returns and refunds. Enforce valid transitions and record an audit trail.](fulfilment.md)
-- [ ] Add asynchronous order notifications with local test delivery. Provide customer tracking and operator controls.
+- [x] Add [asynchronous order notifications with local test delivery](events.md). Provide customer tracking and operator controls.
 - [x] Complete the [React admin dashboard](fulfilment.md) for products, inventory, orders and fulfilment. Test empty, error and unauthorised states.
 - [ ] Integrate Spring Cloud Gateway routing, authentication, rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
 - [ ] Use AOP logging, correlation IDs, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
