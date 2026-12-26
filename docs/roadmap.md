@@ -33,7 +33,8 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Add [asynchronous order notifications with local test delivery](events.md). Provide customer tracking and operator controls.
 - [x] Complete the [React admin dashboard](fulfilment.md) for products, inventory, orders and fulfilment. Test empty, error and unauthorised states.
 - [ ] Integrate Spring Cloud Gateway routing, authentication, rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
-- [ ] Use AOP logging, correlation IDs, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
+- [x] Correlate HTTP API requests and errors with request IDs and completion logs. See [request diagnostics](observability.md).
+- [ ] Use AOP logging, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order across HTTP and asynchronous processing. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
 - [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage. Track the 90% core-logic target, SonarQube checks and CI status.
 - [ ] Supply OpenAPI/Swagger, architecture and recovery docs, Docker setup and an AWS deployment guide for EC2, RDS and S3. Distinguish local verification from any live deployment.
 - [ ] Verify the entire browser journey from a clean setup. A customer should be able to order, an operator to dispatch and a customer to track delivery. Verify payment failure, retry and refund paths with AI disabled.
