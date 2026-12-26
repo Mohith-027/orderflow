@@ -35,7 +35,8 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [ ] Integrate Spring Cloud Gateway routing, authentication, rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
 - [x] Correlate HTTP API requests and errors with request IDs and completion logs. See [request diagnostics](observability.md).
 - [ ] Use AOP logging, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order across HTTP and asynchronous processing. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
-- [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage. Track the 90% core-logic target, SonarQube checks and CI status.
+- [x] Publish [core Java line coverage in CI](testing.md) and track the 90% goal.
+- [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage and add SonarQube checks.
 - [x] Supply [full-stack Docker setup and local startup recovery instructions](containers.md).
 - [ ] Supply OpenAPI/Swagger, architecture and recovery docs and an AWS deployment guide for EC2, RDS and S3. Distinguish local verification from any live deployment.
 - [x] Verify the clean browser journey with AI disabled, including customer checkout, operator dispatch, customer tracking, rejected payments, retries after a lost response and refunds.
