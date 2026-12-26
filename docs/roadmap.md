@@ -24,7 +24,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Implement simulated payment success, timeout, rejection and refunds. Handle duplicate callbacks.
 - [x] Coordinate the local transactional checkout saga. Release inventory or compensate payments on failure. Schedule expiry of abandoned reservations and orders.
 - [x] Connect the customer cart screen and verify persistence through sign-out and sign-in.
-- [ ] Connect address selection, checkout, payment status and order history screens to the APIs.
+- [x] Connect address selection, checkout, payment status and order history screens to the APIs.
 
 ## Fulfilment and full-stack acceptance · 29–30 December
 

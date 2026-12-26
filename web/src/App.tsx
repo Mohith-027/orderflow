@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
 import { Account } from './Account'
 import { price, request, type Product, type Results, type Session } from './api'
@@ -56,7 +57,7 @@ export function App() {
   const [query, setQuery] = useState(defaults)
   const [search, setSearch] = useState('')
   const [session, setSession] = useState<Session>()
-  const [modal, setModal] = useState<'account' | 'cart' | { sku: string }>()
+  const [modal, setModal] = useState<'account' | 'cart' | 'orders' | { sku: string } | { version: number, subtotal: number } | { orderId: string }>()
   const categories = useResource<string[]>('categories')
   const params = new URLSearchParams({ q: query.q, sort: query.sort, page: String(query.page), size: '12' })
   if (query.category) params.set('category', query.category)
@@ -79,7 +80,10 @@ export function App() {
       </div>
       {session ? <div className="flex flex-wrap items-center gap-3">
         <span className="break-all">{session.email}</span>
-        {session.role === 'CUSTOMER' && <button className="primary" onClick={() => setModal('cart')}>Cart</button>}
+        {session.role === 'CUSTOMER' && <>
+          <button className="outline-btn" onClick={() => setModal('orders')}>Orders</button>
+          <button className="primary" onClick={() => setModal('cart')}>Cart</button>
+        </>}
         <button className="outline-btn" onClick={() => setSession(undefined)}>Sign out</button>
       </div> : <button className="primary" onClick={() => setModal('account')}>Sign in</button>}
     </header>
@@ -136,10 +140,16 @@ export function App() {
       {modal === 'account' ? <Account onSuccess={user => { setSession(user); setModal(undefined) }} />
         : modal === 'cart' ? <div className="grid gap-5 p-7">
           <h2 id="title">Your cart</h2>
-          {session && <Cart token={session.token} />}
+          {session && <Cart token={session.token} checkout={(version, subtotal) => setModal({ version, subtotal })} />}
         </div>
-        : <Details sku={modal.sku} token={session?.role === 'CUSTOMER' ? session.token : undefined}
-            openCart={() => setModal(current => current === modal ? 'cart' : current)} />}
+        : modal === 'orders' && session ? <OrderHistory token={session.token} />
+        : typeof modal === 'object' && 'version' in modal && session ?
+          <Checkout token={session.token} version={modal.version} subtotal={modal.subtotal}
+            onOrder={orderId => setModal(current => current === modal ? { orderId } : current)} />
+        : typeof modal === 'object' && 'orderId' in modal && session ?
+          <OrderHistory token={session.token} initialId={modal.orderId} />
+        : typeof modal === 'object' && 'sku' in modal ? <Details sku={modal.sku} token={session?.role === 'CUSTOMER' ? session.token : undefined}
+            openCart={() => setModal(current => current === modal ? 'cart' : current)} /> : null}
     </Modal>}
   </main>
 }

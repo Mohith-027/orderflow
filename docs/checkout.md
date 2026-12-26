@@ -27,3 +27,9 @@ All payment endpoints require the same customer bearer token. There is no extern
 Payment actions lock the order row before any inventory transition. The simulated ledger, inventory changes, order state and events commit or roll back together. When fulfilment is added, the refund guard must also handle shipment/return states.
 
 The PostgreSQL tests exercise success, rejection, timeout recovery, duplicate requests, cross-account access, expiry and late compensation. They use genuine database transactions and a deliberately simulated provider.
+
+## Browser demo
+
+Sign in to the storefront and add a seeded item to the cart. Open Checkout, choose a saved address or create a synthetic one, and place the order. If a response is lost while the checkout dialog is open, Retry same order sends the identical UUID and request. If the dialog is closed, check Orders before attempting another purchase.
+
+Use the simulated payment buttons to demonstrate success, rejection, or timeout. Resolve a timeout from the order detail, refresh the status, or return through order history. A paid order has a full simulated refund action. The CI browser smoke test demonstrates a real PostgreSQL-backed checkout, timeout resolution and refund with the simulated provider.

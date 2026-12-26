@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
+import { Checkout } from './Checkout'
 import { Cart } from './Cart'
 
 const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
@@ -120,4 +121,23 @@ test('requires price review and does not retry a conflicting cart write', async 
   expect(JSON.parse(String(options.body))).toEqual({
     version: 7, items: [{ sku: pen.sku, quantity: 2, expectedUnitPricePaise: 1575 }],
   })
+})
+
+
+test('retries an uncertain order placement using the original idempotency key', async () => {
+  const token = crypto.randomUUID()
+  const address = { id: crypto.randomUUID(), city: 'Demo City', pin: '500001', recipient: 'Demo' }
+  const order = { id: crypto.randomUUID() }
+  const onOrder = vi.fn()
+  fetchApi.mockResolvedValueOnce(json([address]))
+    .mockRejectedValueOnce(new Error('Network lost'))
+    .mockResolvedValueOnce(json(order))
+  const user = userEvent.setup()
+  render(<Checkout token={token} version={3} subtotal={3150} onOrder={onOrder} />)
+  await user.click(await screen.findByText('Place order'))
+  await screen.findByText(/Request could not be confirmed/)
+  expect(screen.getByLabelText('Delivery address')).toHaveProperty('disabled', true)
+  await user.click(screen.getByText('Retry same order'))
+  expect(fetchApi.mock.calls[1][1].body).toBe(fetchApi.mock.calls[2][1].body)
+  expect(onOrder).toHaveBeenCalledWith(order.id)
 })
