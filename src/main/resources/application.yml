@@ -10,6 +10,9 @@ spring:
       enabled: true
 
 management:
+  health:
+    redis:
+      enabled: false # The optional cache may be offline while checkout remains healthy.
   endpoints:
     web:
       exposure:

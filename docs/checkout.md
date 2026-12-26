@@ -33,3 +33,11 @@ The PostgreSQL tests exercise success, rejection, timeout recovery, duplicate re
 Sign in to the storefront and add a seeded item to the cart. Open Checkout, choose a saved address or create a synthetic one, and place the order. If a response is lost while the checkout dialog is open, Retry same order sends the identical UUID and request. If the dialog is closed, check Orders before attempting another purchase.
 
 Use the simulated payment buttons to demonstrate success, rejection, or timeout. Resolve a timeout from the order detail, refresh the status, or return through order history. A paid order has a full simulated refund action. The CI browser smoke test demonstrates a real PostgreSQL-backed checkout, timeout resolution and refund with the simulated provider.
+
+## Optional Redis cache
+
+Start Redis with `docker compose --profile cache up -d --wait postgres redis` and set `ORDERFLOW_CART_CACHE_ENABLED=true` before starting the PostgreSQL application. Redis is bound to localhost for this disposable demo. Its optional dependency is excluded from the readiness signal and checkout remains usable if Redis is unavailable.
+
+Cart reads use the authoritative PostgreSQL cart version and a SHA-256 fingerprint of the current line and price values from the same repeatable-read snapshot. Redis stores the assembled cart for at most two minutes under a customer-specific versioned key. A cart edit or price change selects a new key; obsolete keys expire automatically. A short SET NX lease prevents competing cache fills; the token-checked Lua script releases only that worker's lease. On contention or connection failure the reader falls back to PostgreSQL, and order placement never uses the cache.
+
+Run `./gradlew postgresTest redisTest` with a disposable PostgreSQL database and Redis instance. The Redis integration suite uses actual Redis to exercise stale keys, invalid cached JSON, lease ownership and expiry; the connection exception case uses a simulated Redis client failure. CI also runs the browser smoke with Redis enabled.

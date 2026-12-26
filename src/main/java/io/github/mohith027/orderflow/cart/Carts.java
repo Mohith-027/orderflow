@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.context.annotation.Profile;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -22,9 +23,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Profile("postgres")
 public class Carts {
     private final JdbcClient db;
+    private final ObjectProvider<RedisCartCache> cache;
 
-    Carts(JdbcClient db) {
+    Carts(JdbcClient db, ObjectProvider<RedisCartCache> cache) {
         this.db = db;
+        this.cache = cache;
     }
 
     public record Item(@NotNull @Pattern(regexp = "[A-Z0-9][A-Z0-9-]{0,31}") String sku,
@@ -39,7 +42,19 @@ public class Carts {
         long version = db.sql("""
                 SELECT version FROM carts WHERE account_id = ? AND expires_at > statement_timestamp()
                 """).param(owner).query(Long.class).optional().orElse(0L);
-        return version == 0 ? new Cart(0, List.of(), 0) : contents(owner, version, false);
+        if (version == 0) return new Cart(0, List.of(), 0);
+        var redis = cache.getIfAvailable();
+        if (redis == null) return contents(owner, version, false);
+
+        // A consistent snapshot includes all values that can change the response.
+        // A price edit or cart write produces a new key even if the old cache entry survives.
+        String fingerprint = db.sql("""
+                SELECT encode(sha256(convert_to(coalesce(jsonb_agg(
+                    jsonb_build_array(i.sku, i.quantity, i.accepted_price_paise, p.name, p.unit_price_paise)
+                    ORDER BY i.sku COLLATE "C")::text, '[]'), 'UTF8')), 'hex')
+                FROM cart_items i JOIN products p ON p.sku = i.sku WHERE i.account_id = ?
+                """).param(owner).query(String.class).single();
+        return redis.load(owner, version, fingerprint, () -> contents(owner, version, false));
     }
 
     @Transactional
