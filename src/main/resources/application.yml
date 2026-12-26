@@ -20,6 +20,15 @@ logging:
     level: "%5p [correlationId=%X{correlationId:-}]"
 
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  opentelemetry:
+    enabled: false
+  tracing:
+    export:
+      enabled: false
   health:
     redis:
       enabled: false # The optional cache may be offline while checkout remains healthy.

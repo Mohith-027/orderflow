@@ -12,6 +12,23 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome' })
   const page = await browser.newPage()
   page.setDefaultTimeout(10000)
+  const checkoutTraceId = process.env.ORDERFLOW_SMOKE_TRACE_ID
+  if (checkoutTraceId) {
+    assert.match(checkoutTraceId, /^[0-9a-f]{32}$/)
+    let sentTraceParent = false
+    await page.route('**/api/v1/me/orders', async route => {
+      if (sentTraceParent || route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      sentTraceParent = true
+      await route.continue({ headers: {
+        ...route.request().headers(),
+        traceparent: `00-${checkoutTraceId}-0000000000000001-01`,
+      } })
+    })
+  }
+
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(origin || 'http://127.0.0.1:4173/')

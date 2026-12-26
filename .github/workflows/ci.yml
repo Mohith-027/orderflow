@@ -57,7 +57,7 @@ jobs:
 
       - name: Summarise core backend line coverage
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           from xml.etree import ElementTree
 
           report = ElementTree.parse('build/reports/jacoco/coreCoverage/coreCoverage.xml')
@@ -91,10 +91,10 @@ jobs:
         run: |
           export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
           export ORDERFLOW_SMOKE_ADMIN_PASSWORD="$(openssl rand -hex 24)"
-          compose=(docker compose -f compose.yaml -f compose.app.yaml --profile cache --profile events)
+          compose=(docker compose -f compose.yaml -f compose.app.yaml -f compose.metrics.yaml --profile cache --profile events)
           cleanup() {
             local status=$?
-            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront gateway kafka; fi
+            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront gateway kafka prometheus grafana jaeger; fi
             "${compose[@]}" down -v
           }
           trap cleanup EXIT
@@ -103,7 +103,9 @@ jobs:
           curl -fsS -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$ORDERFLOW_SMOKE_ADMIN_EMAIL" "$ORDERFLOW_SMOKE_ADMIN_PASSWORD")" "$ORDERFLOW_SMOKE_ORIGIN/api/v1/accounts" > /dev/null
           "${compose[@]}" exec -T postgres psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 -c "UPDATE accounts SET role='ADMIN' WHERE email='operator@example.test'"
           npm --prefix web ci --ignore-scripts
+          export ORDERFLOW_SMOKE_TRACE_ID="$(openssl rand -hex 16)"
           npm --prefix web run smoke
+          python3 ops/verify-trace.py "$ORDERFLOW_SMOKE_TRACE_ID"
 
           # The signing-key route is available only on the private API listener.
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/internal/jwks")" = 404
@@ -124,3 +126,10 @@ jobs:
           "${compose[@]}" start api
           curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$ORDERFLOW_SMOKE_ORIGIN/actuator/health"
           curl -fsS "$ORDERFLOW_SMOKE_ORIGIN/api/v1/products" > /dev/null
+
+          "${compose[@]}" run --rm -T k6 run /scripts/catalogue.js
+          curl -fsSG --retry 10 --retry-delay 2 http://127.0.0.1:9090/api/v1/query \
+            --data-urlencode 'query=orderflow_operation_seconds_count{operation="QuoteService.calculate"} > 0' \
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["data"]["result"], "Prometheus must scrape quote metrics"'
+          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/dashboards/uid/orderflow \
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["dashboard"]["uid"] == "orderflow"'

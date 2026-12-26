@@ -20,6 +20,7 @@ class OrderFlowApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components").doesNotExist());
+        mvc.perform(get("/actuator/prometheus")).andExpect(status().isNotFound());
         mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
         mvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
     }

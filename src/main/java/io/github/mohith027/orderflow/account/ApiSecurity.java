@@ -101,6 +101,9 @@ class ApiSecurity {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> {
+                    if (environment.matchesProfiles("metrics")) {
+                        auth.requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll();
+                    }
                     if (environment.matchesProfiles("api-docs")) {
                         auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll();

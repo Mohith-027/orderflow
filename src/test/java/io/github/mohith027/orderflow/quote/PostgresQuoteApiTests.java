@@ -1,6 +1,8 @@
 package io.github.mohith027.orderflow.quote;
 
+import jakarta.persistence.EntityManagerFactory;
 import org.flywaydb.core.Flyway;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @Tag("postgres")
 @ActiveProfiles("postgres")
-@TestPropertySource(properties = "spring.datasource.url=${ORDERFLOW_TEST_DB_URL}")
+@TestPropertySource(properties = {"spring.datasource.url=${ORDERFLOW_TEST_DB_URL}",
+        "spring.jpa.properties.hibernate.generate_statistics=true"})
 class PostgresQuoteApiTests extends QuoteApiTests {
 
     @Autowired
@@ -28,6 +31,17 @@ class PostgresQuoteApiTests extends QuoteApiTests {
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("select count(*) from products where sku = 'PEN-01'", Long.class))
                 .isEqualTo(1L);
+    }
+
+    @Test
+    void fetchesMultipleQuotePricesInOneStatement(@Autowired EntityManagerFactory persistence) throws Exception {
+        var statistics = persistence.unwrap(SessionFactory.class).getStatistics();
+        long before = statistics.getPrepareStatementCount();
+        submit("""
+                {"items":[{"sku":"PEN-01","quantity":1},{"sku":"MUG-01","quantity":1}]}
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotalPaise").value(26525));
+        assertThat(statistics.getPrepareStatementCount() - before).isEqualTo(1);
     }
 
     @Test
