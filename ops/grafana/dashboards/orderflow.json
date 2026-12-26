@@ -1,0 +1,26 @@
+{
+  "uid": "orderflow",
+  "title": "OrderFlow service metrics",
+  "schemaVersion": 41,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP requests by status",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "orderflow-prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum by (status) (rate(http_server_requests_seconds_count{job=\"orderflow\",uri=~\"/api/.*\"}[1m]))", "legendFormat": "{{status}}" }]
+    },
+    {
+      "id": 2,
+      "title": "Order operation p95 duration",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "datasource": { "type": "prometheus", "uid": "orderflow-prometheus" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(orderflow_operation_seconds_bucket{job=\"orderflow\"}[1m])))", "legendFormat": "{{operation}}" }]
+    }
+  ]
+}

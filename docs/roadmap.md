@@ -34,7 +34,8 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Complete the [React admin dashboard](fulfilment.md) for products, inventory, orders and fulfilment. Test empty, error and unauthorised states.
 - [x] Integrate [Spring Cloud Gateway](gateway.md) routing, JWT authentication, Redis-backed authentication rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
 - [x] Correlate HTTP API requests and errors with request IDs and completion logs. See [request diagnostics](observability.md).
-- [ ] Use AOP logging, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order across HTTP and asynchronous processing. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
+- [x] Add [AOP operation timing, Actuator, Prometheus and Grafana with a k6 catalogue and quote load probe](observability.md#local-metrics-and-load). Guard against per-SKU SQL lookups in quote calculation.
+- [ ] Propagate OpenTelemetry traces from HTTP requests across the outbox and Kafka delivery. Inspect slow queries and indexes at realistic synthetic dataset sizes.
 - [x] Publish [core Java line coverage in CI](testing.md) and track the 90% goal.
 - [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage and add SonarQube checks.
 - [x] Supply [full-stack Docker setup and local startup recovery instructions](containers.md).

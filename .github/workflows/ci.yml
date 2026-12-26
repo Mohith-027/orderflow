@@ -91,7 +91,7 @@ jobs:
         run: |
           export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
           export ORDERFLOW_SMOKE_ADMIN_PASSWORD="$(openssl rand -hex 24)"
-          compose=(docker compose -f compose.yaml -f compose.app.yaml --profile cache --profile events)
+          compose=(docker compose -f compose.yaml -f compose.app.yaml -f compose.metrics.yaml --profile cache --profile events)
           cleanup() {
             local status=$?
             if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront gateway kafka; fi
@@ -124,3 +124,10 @@ jobs:
           "${compose[@]}" start api
           curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$ORDERFLOW_SMOKE_ORIGIN/actuator/health"
           curl -fsS "$ORDERFLOW_SMOKE_ORIGIN/api/v1/products" > /dev/null
+
+          "${compose[@]}" run --rm -T k6 run /scripts/catalogue.js
+          curl -fsSG --retry 10 --retry-delay 2 http://127.0.0.1:9090/api/v1/query \
+            --data-urlencode 'query=orderflow_operation_seconds_count{operation="QuoteService.calculate"} > 0' \
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["data"]["result"], "Prometheus must scrape quote metrics"'
+          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/dashboards/uid/orderflow \
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["dashboard"]["uid"] == "orderflow"'
