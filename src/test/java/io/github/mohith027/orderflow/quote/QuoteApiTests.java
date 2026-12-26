@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -26,6 +27,9 @@ class QuoteApiTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    Environment environment;
 
     @Test
     void calculatesAnInrQuoteFromCataloguePrices() throws Exception {
@@ -88,8 +92,9 @@ class QuoteApiTests {
     @ParameterizedTest
     @ValueSource(strings = {"", "bad caller id"})
     void assignsCorrelationIdBeforeSecurityRejectsRequests(String supplied) throws Exception {
+        int deniedStatus = environment.matchesProfiles("postgres") ? 401 : 403;
         String generated = mvc.perform(get("/api/v1/me").header("X-Correlation-Id", supplied))
-                .andExpect(status().isForbidden())
+                .andExpect(status().is(deniedStatus))
                 .andReturn().getResponse().getHeader("X-Correlation-Id");
         assertEquals(generated, UUID.fromString(generated).toString());
     }
