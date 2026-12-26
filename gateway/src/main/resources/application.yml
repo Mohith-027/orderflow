@@ -1,0 +1,64 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: orderflow-gateway
+  webflux:
+    problemdetails:
+      enabled: true
+  data:
+    redis:
+      host: ${ORDERFLOW_REDIS_HOST:127.0.0.1}
+      port: ${ORDERFLOW_REDIS_PORT:6379}
+      connect-timeout: 500ms
+      timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: urn:orderflow:local
+          jwk-set-uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}/internal/jwks
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 1000
+            response-timeout: 10s
+          routes:
+            - id: account-writes
+              uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}
+              predicates:
+                - Path=/api/v1/auth/login,/api/v1/accounts
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@authenticationBudget}"
+                    redis-rate-limiter.replenishRate: ${ORDERFLOW_AUTH_RATE:4}
+                    redis-rate-limiter.burstCapacity: ${ORDERFLOW_AUTH_BURST:20}
+                - name: CircuitBreaker
+                  args:
+                    name: orderflow-api
+                    fallbackUri: forward:/gateway-unavailable
+            - id: orderflow-api
+              uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}
+              predicates:
+                - Path=/api/v1/**,/actuator/health
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: orderflow-api
+                    fallbackUri: forward:/gateway-unavailable
+resilience4j:
+  circuitbreaker:
+    instances:
+      orderflow-api:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+  timelimiter:
+    instances:
+      orderflow-api:
+        timeoutDuration: 10s

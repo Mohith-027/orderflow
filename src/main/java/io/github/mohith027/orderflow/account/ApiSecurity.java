@@ -60,9 +60,15 @@ class ApiSecurity {
 
     @Bean
     @Profile("postgres")
-    JwtEncoder encoder(KeyPair keys) {
-        var key = new RSAKey.Builder((RSAPublicKey) keys.getPublic())
-                .privateKey((RSAPrivateKey) keys.getPrivate()).build();
+    RSAKey signingKey(KeyPair keys) {
+        return new RSAKey.Builder((RSAPublicKey) keys.getPublic())
+                .privateKey((RSAPrivateKey) keys.getPrivate())
+                .keyID(UUID.randomUUID().toString()).build();
+    }
+
+    @Bean
+    @Profile("postgres")
+    JwtEncoder encoder(RSAKey key) {
         return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key)));
     }
 
@@ -99,7 +105,7 @@ class ApiSecurity {
                         auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll();
                     }
-                    auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/categories",
+                    auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/internal/jwks", "/api/v1/categories",
                                     "/api/v1/products", "/api/v1/products/*").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/v1/quotes", "/api/v1/accounts",
                                     "/api/v1/auth/login").permitAll()

@@ -8,3 +8,9 @@
 !src/
 !src/main/
 !src/main/**
+!gateway/
+!gateway/Dockerfile
+!gateway/build.gradle
+!gateway/settings.gradle
+!gateway/src/
+!gateway/src/**

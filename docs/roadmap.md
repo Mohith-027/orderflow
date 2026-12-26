@@ -32,7 +32,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] [Track shipments, cancellation, delivery, returns and refunds. Enforce valid transitions and record an audit trail.](fulfilment.md)
 - [x] Add [asynchronous order notifications with local test delivery](events.md). Provide customer tracking and operator controls.
 - [x] Complete the [React admin dashboard](fulfilment.md) for products, inventory, orders and fulfilment. Test empty, error and unauthorised states.
-- [ ] Integrate Spring Cloud Gateway routing, authentication, rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
+- [x] Integrate [Spring Cloud Gateway](gateway.md) routing, JWT authentication, Redis-backed authentication rate limits and Resilience4j circuit breakers. Document service boundaries and test inter-service failures.
 - [x] Correlate HTTP API requests and errors with request IDs and completion logs. See [request diagnostics](observability.md).
 - [ ] Use AOP logging, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order across HTTP and asynchronous processing. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
 - [x] Publish [core Java line coverage in CI](testing.md) and track the 90% goal.
