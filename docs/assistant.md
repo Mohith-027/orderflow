@@ -62,3 +62,32 @@ Testcontainers exercises real pgvector retrieval with stubbed embeddings and
 chat. The suite does not check live model quality. On the container gateway, AI routes
 have a separate circuit breaker so timeouts do not consume the checkout route's
 failure budget.
+
+## Browser acceptance with local models
+
+Use a disposable, freshly seeded database for each run. Install the default
+chat and embedding models in Ollama, start the API on port 8080 with
+`postgres,ai-local,ai-rag`, and index the policies as described above. Export
+`ORDERFLOW_SMOKE_ADMIN_EMAIL` and `ORDERFLOW_SMOKE_ADMIN_PASSWORD` for the
+synthetic operator. Build the storefront before running the smoke test.
+
+```sh
+npm --prefix web ci --ignore-scripts
+npm --prefix web run build
+ORDERFLOW_SMOKE_ASSISTANT=live npm --prefix web run smoke
+```
+
+The live run checks the notebook recommendation and price, a cited return
+policy, the pending-payment explanation and the operator's sales and inventory
+summary. It continues through payment recovery, rejection, checkout retry
+after a lost response, delivery, tracking, a return and a simulated refund.
+
+Repeat with the same API profiles and Ollama stopped, using a fresh database
+and `ORDERFLOW_SMOKE_ASSISTANT=unavailable`. The script checks the visible
+fallbacks while completing the same customer and operator journeys. Restart
+with only `postgres` and leave `ORDERFLOW_SMOKE_ASSISTANT` unset for the
+AI-disabled baseline. See the [storefront setup](../README.md#storefront) for
+the browser executable and preview server options.
+
+See the [release verification](release-verification.md#test-evidence) for recorded
+results from the live, unavailable and disabled runs.

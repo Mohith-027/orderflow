@@ -23,8 +23,8 @@ assistant capabilities are in [the tested main commit](https://github.com/Mohith
 | Container gateway, tracing, metrics, and k6 | Passed on main. Core backend Java line coverage was 97.7% (297/304). |
 | AI integration and React tests | Passed with stubbed chat or embeddings. Policy retrieval used real PostgreSQL with pgvector. A loopback HTTP fixture verified the real Ollama adapter makes one attempt during an outage. |
 | Live local provider | Passed with Ollama 0.40.26, `qwen2.5:1.5b` chat, `nomic-embed-text` embeddings, PostgreSQL 17.12 and pgvector. A new synthetic customer received a current notebook recommendation, completed checkout after a simulated timeout, requested a status explanation and received a cited return-policy answer. A synthetic operator received the expected report totals. |
-| Browser with live models | Passed shopping-to-checkout, payment timeout recovery, order explanation, visible return-policy citation, operator summary and dispatch. |
-| Real provider absent | An AI-enabled API started on standard PostgreSQL. Assistant routes returned HTTP 503 and the checkout quote continued to return the correct price. |
+| Browser with live models | Passed shopping-to-checkout, payment timeout recovery, order explanation, visible return-policy citation, operator summary, dispatch, delivery, tracking, return and simulated refund. |
+| Real provider absent | An AI-enabled API started on standard PostgreSQL. Assistant routes returned HTTP 503 and the checkout quote continued to return the correct price. On a fresh PostgreSQL 17 database with pgvector, Chromium showed all four fallbacks and still completed checkout, fulfilment and refunds. |
 
 [Post-merge CI](https://github.com/Mohith-027/orderflow/actions/runs/51986212996)
 covers the container and browser workflows. The live local provider test used a
