@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!deploy/
+!deploy/default.conf
+!src/
+!src/**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts

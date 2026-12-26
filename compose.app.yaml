@@ -1,0 +1,24 @@
+services:
+  api:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      ORDERFLOW_DB_URL: jdbc:postgresql://postgres:5432/orderflow
+      ORDERFLOW_DB_PASSWORD: ${ORDERFLOW_DB_PASSWORD:?Set ORDERFLOW_DB_PASSWORD before starting PostgreSQL}
+      ORDERFLOW_CART_CACHE_ENABLED: "true"
+      ORDERFLOW_REDIS_HOST: redis
+      ORDERFLOW_EVENTS_ENABLED: "true"
+      ORDERFLOW_KAFKA_BOOTSTRAP: kafka:29092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  storefront:
+    build: web
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:${ORDERFLOW_WEB_PORT:-8080}:8080"
