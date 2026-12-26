@@ -37,7 +37,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [ ] Use AOP logging, OpenTelemetry, Actuator, Prometheus and Grafana to follow an order across HTTP and asynchronous processing. Check slow queries, indexes and N+1 behaviour under repeatable k6 load.
 - [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage. Track the 90% core-logic target, SonarQube checks and CI status.
 - [ ] Supply OpenAPI/Swagger, architecture and recovery docs, Docker setup and an AWS deployment guide for EC2, RDS and S3. Distinguish local verification from any live deployment.
-- [ ] Verify the entire browser journey from a clean setup. A customer should be able to order, an operator to dispatch and a customer to track delivery. Verify payment failure, retry and refund paths with AI disabled.
+- [x] Verify the clean browser journey with AI disabled, including customer checkout, operator dispatch, customer tracking, rejected payments, retries after a lost response and refunds.
 
 ## Spring AI · 31 December–3 January
 

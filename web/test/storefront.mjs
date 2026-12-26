@@ -61,6 +61,17 @@ try {
       await dialog.getByText('Status: refunded', { exact: true }).waitFor()
       await dialog.getByRole('button', { name: 'Order history' }).click()
       await dialog.getByText('refunded · ₹31.50', { exact: true }).waitFor()
+      await dialog.getByLabel('Close').click()
+      await page.getByText('Ballpoint pen', { exact: true }).click()
+      await dialog.getByRole('button', { name: 'Add to cart' }).click()
+      await dialog.getByText('Subtotal ₹15.75').waitFor()
+      await dialog.getByRole('button', { name: 'Checkout', exact: true }).click()
+      await dialog.getByRole('button', { name: 'Place order' }).click()
+      await dialog.getByRole('button', { name: 'Simulate rejection' }).click()
+      await dialog.getByText('Status: payment failed', { exact: true }).waitFor()
+      await dialog.getByText('Payment: rejected', { exact: true }).waitFor()
+      await dialog.getByRole('button', { name: 'Order history' }).click()
+      await dialog.getByText('payment failed · ₹15.75', { exact: true }).waitFor()
     }
     await dialog.getByLabel('Close').click()
     await page.getByRole('button', { name: 'Sign out' }).click()
@@ -89,7 +100,23 @@ try {
     await dialog.getByLabel('Close').click()
     await page.getByRole('button', { name: 'Cart', exact: true }).click()
     await dialog.getByRole('button', { name: 'Checkout', exact: true }).click()
+    // Let the real backend commit, then drop the response to simulate a lost connection.
+    const ordersUrl = '**/api/v1/me/orders'
+    let firstOrderId
+    await page.route(ordersUrl, async route => {
+      const response = await route.fetch()
+      if (response.ok()) firstOrderId = (await response.json()).id
+      await route.abort('connectionreset')
+    }, { times: 1 })
     await dialog.getByRole('button', { name: 'Place order' }).click()
+    await dialog.getByText(/Request could not be confirmed/).waitFor()
+    assert(firstOrderId, 'The order must exist before dropping the first response')
+    const retryResponse = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/v1/me/orders' && response.request().method() === 'POST')
+    await dialog.getByRole('button', { name: 'Retry same order' }).click()
+    const retried = await retryResponse
+    assert(retried.ok())
+    assert.equal((await retried.json()).id, firstOrderId)
     await dialog.getByText('Status: awaiting payment').waitFor()
     await dialog.getByRole('button', { name: 'Simulate payment success' }).click()
     await dialog.getByText('Status: paid', { exact: true }).waitFor()
@@ -135,10 +162,10 @@ try {
       await signOut()
       console.log('Kafka-backed asynchronous customer notification and order link passed.')
     }
-    console.log('Operator dispatch, delivery, customer tracking, return and refund passed.')
+    console.log('Lost checkout response recovery, operator dispatch, delivery, tracking, return and refund passed.')
   }
   assert.deepEqual(errors, [])
-  console.log('Storefront browsing, registration, login, persistent cart, checkout, timeout recovery and refund passed.')
+  console.log('Storefront browsing, registration, login, persistent cart, checkout, timeout recovery, payment rejection and refund passed.')
 } finally {
   await browser?.close()
   await server.close()
