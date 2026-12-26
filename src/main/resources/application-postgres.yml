@@ -1,4 +1,7 @@
 orderflow:
+  events:
+    enabled: ${ORDERFLOW_EVENTS_ENABLED:false}
+    bootstrap: ${ORDERFLOW_KAFKA_BOOTSTRAP:127.0.0.1:9092}
   cart-cache:
     enabled: ${ORDERFLOW_CART_CACHE_ENABLED:false}
 spring:

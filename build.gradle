@@ -28,6 +28,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     implementation 'org.springframework.batch:spring-batch-core'
+    implementation 'org.springframework.kafka:spring-kafka'
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql'
     runtimeOnly 'org.postgresql:postgresql'
@@ -38,7 +39,7 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform {
-        excludeTags 'postgres', 'redis'
+        excludeTags 'postgres', 'redis', 'kafka'
     }
 }
 
@@ -49,7 +50,7 @@ tasks.register('postgresTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'postgres'
-        excludeTags 'redis'
+        excludeTags 'redis', 'kafka'
     }
     outputs.upToDateWhen { false }
     shouldRunAfter test
@@ -68,6 +69,22 @@ tasks.register('redisTest', Test) {
     useJUnitPlatform { includeTags 'redis' }
     outputs.upToDateWhen { false }
     shouldRunAfter postgresTest
+    doFirst {
+        if (!System.getenv('ORDERFLOW_TEST_DB_URL')?.startsWith('jdbc:postgresql:')) {
+            throw new GradleException('Set ORDERFLOW_TEST_DB_URL to a dedicated PostgreSQL test database.')
+        }
+    }
+}
+
+
+tasks.register('kafkaTest', Test) {
+    group = 'verification'
+    description = 'Exercise a real Kafka broker and PostgreSQL (disposable test services).'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'kafka' }
+    outputs.upToDateWhen { false }
+    shouldRunAfter redisTest
     doFirst {
         if (!System.getenv('ORDERFLOW_TEST_DB_URL')?.startsWith('jdbc:postgresql:')) {
             throw new GradleException('Set ORDERFLOW_TEST_DB_URL to a dedicated PostgreSQL test database.')

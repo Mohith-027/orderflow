@@ -122,6 +122,19 @@ try {
     await dialog.getByText('Payment: refunded').waitFor()
     await dialog.getByText(/Returned:/).waitFor()
     await signOut()
+    if (process.env.ORDERFLOW_EVENTS_ENABLED === 'true') {
+      await signIn(email, password)
+      await page.getByRole('button', { name: 'Notifications', exact: true }).click()
+      const delivered = dialog.getByText('order delivered', { exact: true })
+      for (let i = 0; i < 30 && !await delivered.isVisible(); i++) {
+        await dialog.getByRole('button', { name: 'Refresh notifications' }).click()
+        await page.waitForTimeout(500)
+      }
+      await delivered.click()
+      await dialog.getByText('Status: refunded', { exact: true }).waitFor()
+      await signOut()
+      console.log('Kafka-backed asynchronous customer notification and order link passed.')
+    }
     console.log('Operator dispatch, delivery, customer tracking, return and refund passed.')
   }
   assert.deepEqual(errors, [])

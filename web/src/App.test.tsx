@@ -182,3 +182,19 @@ test('operator edits product and stock with server versions', async () => {
     ['/api/v1/admin/inventory/PEN-01', { onHand: 20, version: 4 }],
   ])
 })
+
+test('notification feed retries network errors and links to an order', async () => {
+  const { Notifications } = await import('./Notifications')
+  const openOrder = vi.fn()
+  const id = crypto.randomUUID()
+  fetchApi.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json([{
+    eventId: 1, orderId: id, eventType: 'ORDER_SHIPPED', occurredAt: new Date().toISOString(),
+    deliveredAt: new Date().toISOString(),
+  }]))
+  const user = userEvent.setup()
+  render(<Notifications token={crypto.randomUUID()} openOrder={openOrder} />)
+  await screen.findByText('Notifications unavailable.')
+  await user.click(screen.getByText('Refresh notifications'))
+  await user.click(await screen.findByText('order shipped'))
+  expect(openOrder).toHaveBeenCalledWith(id)
+})

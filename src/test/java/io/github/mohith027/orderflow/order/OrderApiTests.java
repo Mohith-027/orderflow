@@ -61,6 +61,9 @@ class OrderApiTests extends PostgresApiSupport {
                 .andExpect(jsonPath("$.state").value("AWAITING_PAYMENT"))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(body, "$.id");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from order_outbox x join order_events e on e.id=x.event_id where e.order_id=?
+                """, Long.class, UUID.fromString(id))).isOne();
         assertThat(jdbc.queryForObject("select reserved from inventory where sku=?", Integer.class, SKU)).isEqualTo(2);
         jdbc.update("update products set unit_price_paise = 1500 where sku = ?", SKU);
         jdbc.update("delete from addresses where id=?", address);

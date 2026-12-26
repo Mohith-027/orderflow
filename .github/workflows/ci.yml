@@ -38,10 +38,14 @@ jobs:
           ORDERFLOW_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/orderflow_test
         run: |
           export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
-          trap 'if [ -n "${api_pid:-}" ]; then kill "$api_pid" || true; fi; docker compose --profile cache down' EXIT
-          docker compose --profile cache up -d --wait postgres redis
+          trap 'if [ -n "${api_pid:-}" ]; then kill "$api_pid" || true; fi; docker compose --profile cache --profile events down' EXIT
+          docker compose --profile cache --profile events up -d --wait postgres redis kafka
           docker compose exec -T postgres createdb -U orderflow orderflow_test
-          ./gradlew --no-daemon clean build postgresTest redisTest
+          ./gradlew --no-daemon clean build postgresTest redisTest kafkaTest
+          # Reset the disposable broker before switching from test DB to browser DB.
+          docker compose --profile events rm -fsv kafka
+          docker compose --profile events up -d --wait kafka
+          export ORDERFLOW_EVENTS_ENABLED=true
           ORDERFLOW_CART_CACHE_ENABLED=true java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=postgres &
           api_pid=$!
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/actuator/health
