@@ -48,8 +48,9 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Offer [natural-language shopping recommendations](assistant.md) grounded in available products and current prices.
 - [x] [Explain delays and order status](assistant.md#order-explanations) using the signed-in customer's actual order events.
 - [x] [Summarise sales and inventory](assistant.md#operator-sales-and-stock-summaries) from authorised, deterministic admin reports.
-- [ ] Answer support questions using retrieval over product and return policies with pgvector, embeddings and source citations. Abstain when evidence is missing.
-- [ ] Connect all four capabilities to the UI. Check role boundaries, read-only tools, missing evidence, provider outages and timeouts. Keep core checkout independent of AI.
+- [x] [Answer support questions](assistant.md#cited-policy-support) using pgvector, source citations and abstention.
+- [x] Connect all four capabilities to the UI and exercise role boundaries, missing evidence and provider outages with stubs.
+- [ ] Verify the live local provider and repeat end-to-end journeys with AI enabled and disabled.
 
 ## Final acceptance · 4 January
 

@@ -39,3 +39,26 @@ later refunded. Net subtracts those refunds. Inventory is a point-in-time
 snapshot. Low stock means one to five units are available after reservations.
 The model selects which section to show first. All totals and stock rows come
 from one repeatable-read report, with no customer identities or addresses.
+
+## Cited policy support
+
+Start the API with `postgres,ai-local,ai-rag` against PostgreSQL 17 with pgvector
+available. With the local database credentials from [local setup](local-setup.md),
+use `docker compose -f compose.yaml -f compose.rag.yaml up -d --wait postgres`.
+Install the local
+`nomic-embed-text` model in Ollama before using it. An alternate model set via
+`ORDERFLOW_AI_EMBEDDING_MODEL` must return 768-dimensional vectors. Sign in as a
+synthetic operator and POST to `/api/v1/admin/assistant/policy-index` with its
+bearer token. This creates a separate Flyway schema and embeds four synthetic
+policy passages. Repeat indexing whenever the embedding model changes. The
+core application's migrations and checkout run on standard PostgreSQL.
+
+A signed-in customer can open **Policy support**. Each request retrieves up to
+three close passages from pgvector and asks the local chat model to select a
+source. The server returns only the exact selected excerpt and citation.
+Questions with inadequate evidence receive an explicit abstention. Requests
+have no shared history and the prompts contain no account or order data.
+Testcontainers exercises real pgvector retrieval with stubbed embeddings and
+chat. The suite does not check live model quality. On the container gateway, AI routes
+have a separate circuit breaker so timeouts do not consume the checkout route's
+failure budget.

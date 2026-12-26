@@ -4,9 +4,12 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.ollama.OllamaChatModel;
+import org.springframework.ai.ollama.OllamaEmbeddingModel;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,16 +21,28 @@ import org.springframework.web.client.RestClient;
 @Profile("postgres & ai-local")
 class LocalAssistant {
     @Bean
-    ChatModel assistantModel(@Value("${orderflow.ai.model:qwen2.5:1.5b}") String model) {
+    OllamaApi localOllama() {
         var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
         var requests = new JdkClientHttpRequestFactory(http);
         requests.setReadTimeout(Duration.ofSeconds(8));
-        var api = OllamaApi.builder()
+        return OllamaApi.builder()
                 .baseUrl("http://127.0.0.1:11434")
                 .restClientBuilder(RestClient.builder().requestFactory(requests))
                 .build();
-        return OllamaChatModel.builder().ollamaApi(api)
+    }
+
+    @Bean
+    ChatModel assistantModel(OllamaApi ollama, @Value("${orderflow.ai.model:qwen2.5:1.5b}") String model) {
+        return OllamaChatModel.builder().ollamaApi(ollama)
                 .options(OllamaChatOptions.builder().model(model).temperature(0.0).maxTokens(128).build())
                 .build();
+    }
+
+    @Bean
+    @Profile("ai-rag")
+    EmbeddingModel policyEmbeddings(OllamaApi ollama,
+            @Value("${orderflow.ai.embedding-model:nomic-embed-text}") String model) {
+        return OllamaEmbeddingModel.builder().ollamaApi(ollama)
+                .options(OllamaEmbeddingOptions.builder().model(model).build()).build();
     }
 }

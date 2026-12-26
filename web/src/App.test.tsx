@@ -5,6 +5,7 @@ import { App } from './App'
 import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
 import { ShoppingAssistant } from './ShoppingAssistant'
+import { PolicySupport } from './PolicySupport'
 import { OperationsAssistant } from './OperationsAssistant'
 
 const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
@@ -263,4 +264,23 @@ test('operations summary submits the selected window and renders stock evidence'
   expect(fetchApi.mock.calls[0]).toMatchObject(['/api/v1/admin/assistant/operations?days=30', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token },
   }])
+})
+
+test('policy support shows source evidence and abstains without a citation', async () => {
+  fetchApi.mockResolvedValueOnce(json({ answer: "I couldn't find an applicable policy passage.", sources: [] }))
+    .mockResolvedValueOnce(json({ answer: 'Returns are requested after delivery.', sources: [
+      { id: 'return-eligibility', title: 'Return eligibility', passage: 'Returns are requested after delivery.' },
+    ] }))
+  const user = userEvent.setup()
+  render(<PolicySupport token={crypto.randomUUID()} />)
+  const input = screen.getByLabelText('Ask about a policy')
+  const submit = screen.getByRole('button', { name: 'Find policy answer' })
+  await user.type(input, 'Is there a helicopter policy?')
+  await user.click(submit)
+  await screen.findByText(/couldn't find an applicable policy passage/)
+  expect(screen.queryByText(/Source ·/)).toBeNull()
+  await user.clear(input)
+  await user.type(input, 'When can I return an order?')
+  await user.click(submit)
+  expect(await screen.findByText('Source · Return eligibility')).toBeTruthy()
 })
