@@ -52,10 +52,19 @@ spring:
                   args:
                     name: orderflow-assistant
                     fallbackUri: forward:/gateway-unavailable
+            - id: orderflow-health
+              uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}
+              predicates:
+                - Path=/actuator/health
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: orderflow-health
+                    fallbackUri: forward:/gateway-unavailable
             - id: orderflow-api
               uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}
               predicates:
-                - Path=/api/v1/**,/actuator/health
+                - Path=/api/v1/**
               filters:
                 - name: CircuitBreaker
                   args:
