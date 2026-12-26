@@ -60,6 +60,9 @@ tasks.register('postgresTest', Test) {
         includeTags 'postgres'
         excludeTags 'redis', 'kafka'
     }
+    testLogging {
+        exceptionFormat = 'full'
+    }
     outputs.upToDateWhen { false }
     shouldRunAfter test
     doFirst {
