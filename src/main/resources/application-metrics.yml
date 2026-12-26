@@ -1,4 +1,15 @@
 management:
+  opentelemetry:
+    enabled: true
+    tracing:
+      export:
+        otlp:
+          endpoint: ${ORDERFLOW_TRACE_ENDPOINT:http://127.0.0.1:4318/v1/traces}
+  tracing:
+    export:
+      enabled: true
+    sampling:
+      probability: 1.0
   endpoints:
     web:
       exposure:

@@ -26,8 +26,14 @@ docker compose -f compose.yaml -f compose.app.yaml -f compose.metrics.yaml \
   --profile cache --profile events run --rm -T k6 run /scripts/catalogue.js
 ```
 
-Open [Grafana](http://127.0.0.1:3000/d/orderflow) for request rates by status and p95 quote and order operation latency. Operation labels contain method names and success or error outcomes. Request arguments and user identifiers are excluded from these metrics and operation logs. Checkout error handling and HTTP statuses continue through the existing API handlers.
+Open [Grafana](http://127.0.0.1:3000/d/orderflow/orderflow-service-metrics) for request rates by status and p95 quote and order operation latency. Operation labels contain method names and success or error outcomes. Request arguments and user identifiers are excluded from these metrics and operation logs. Checkout error handling and HTTP statuses continue through the existing API handlers.
 
 The k6 probe uses five clients over a 20-second interval against the seeded catalogue. It checks current seed prices, successful responses and p95 below 1 second. This is a reproducible smoke threshold for the local stack. The PostgreSQL quote test counts prepared statements for a two-product quote and expects one lookup. The next performance check uses larger synthetic data and PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` to examine catalogue search and checkout queries.
 
 Stop the stack with the same Compose files and profiles followed by `down`.
+
+### Checkout traces
+
+The metrics overlay also runs [Jaeger](http://127.0.0.1:16686) for local traces. Use the `orderflow` service filter to inspect a checkout trace. OpenTelemetry exports via local OTLP. The order event stores the W3C trace parent with the transaction. The relay uses it when publishing to Kafka, and the notification consumer restores the parent from the Kafka header. Older events without a trace parent still publish and consume. The trace header carries identifiers only.
+
+The default application profile keeps telemetry export disabled. In the metrics profile every request is sampled for this synthetic demo. CI supplies a known trace ID to the browser's first checkout request and verifies that the same trace reaches the publisher and consumer.

@@ -20,7 +20,7 @@ class Outbox {
         this.db = db;
     }
 
-    record Pending(long eventId, UUID orderId, int attempts) {}
+    record Pending(long eventId, UUID orderId, int attempts, String traceParent) {}
     record Status(long eventId, String status, int attempts, OffsetDateTime availableAt, String lastError) {}
 
     @FunctionalInterface
@@ -32,7 +32,7 @@ class Outbox {
     public boolean publishOne(Sender sender) {
         // Keep the claim until the broker acknowledges. Other relays can claim unrelated orders.
         var candidate = db.sql("""
-                SELECT x.event_id, e.order_id, x.attempts FROM order_outbox x
+                SELECT x.event_id, e.order_id, x.attempts, e.trace_parent FROM order_outbox x
                 JOIN order_events e ON e.id = x.event_id
                 WHERE x.status = 'PENDING' AND x.available_at <= clock_timestamp()
                   AND NOT EXISTS (

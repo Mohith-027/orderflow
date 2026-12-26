@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import io.github.mohith027.orderflow.cart.Carts;
 import io.github.mohith027.orderflow.inventory.Reservations;
+import io.github.mohith027.orderflow.observability.OrderTrace;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -120,7 +121,8 @@ public class Orders {
     }
 
     void append(UUID id, String type, UUID actor) {
-        db.sql("INSERT INTO order_events(order_id, event_type, actor_id) VALUES (?, ?, ?)").params(id, type, actor).update();
+        db.sql("INSERT INTO order_events(order_id, event_type, actor_id, trace_parent) VALUES (?, ?, ?, ?)")
+                .params(id, type, actor, OrderTrace.currentTraceParent()).update();
     }
 
     static ResponseStatusException conflict(String message) {

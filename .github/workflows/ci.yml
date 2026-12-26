@@ -57,7 +57,7 @@ jobs:
 
       - name: Summarise core backend line coverage
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           from xml.etree import ElementTree
 
           report = ElementTree.parse('build/reports/jacoco/coreCoverage/coreCoverage.xml')
@@ -94,7 +94,7 @@ jobs:
           compose=(docker compose -f compose.yaml -f compose.app.yaml -f compose.metrics.yaml --profile cache --profile events)
           cleanup() {
             local status=$?
-            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront gateway kafka; fi
+            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront gateway kafka prometheus grafana jaeger; fi
             "${compose[@]}" down -v
           }
           trap cleanup EXIT
@@ -103,7 +103,9 @@ jobs:
           curl -fsS -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$ORDERFLOW_SMOKE_ADMIN_EMAIL" "$ORDERFLOW_SMOKE_ADMIN_PASSWORD")" "$ORDERFLOW_SMOKE_ORIGIN/api/v1/accounts" > /dev/null
           "${compose[@]}" exec -T postgres psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 -c "UPDATE accounts SET role='ADMIN' WHERE email='operator@example.test'"
           npm --prefix web ci --ignore-scripts
+          export ORDERFLOW_SMOKE_TRACE_ID="$(openssl rand -hex 16)"
           npm --prefix web run smoke
+          python3 ops/verify-trace.py "$ORDERFLOW_SMOKE_TRACE_ID"
 
           # The signing-key route is available only on the private API listener.
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/internal/jwks")" = 404
