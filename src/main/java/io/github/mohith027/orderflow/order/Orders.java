@@ -31,9 +31,10 @@ public class Orders {
     public record Address(String recipient, String street, String city, String region, String pin) {}
     public record Line(String sku, String name, int quantity, long unitPricePaise) {}
     public record Event(String eventType, OffsetDateTime occurredAt) {}
+    public record Shipment(String trackingCode, OffsetDateTime shippedAt, OffsetDateTime deliveredAt, OffsetDateTime returnedAt) {}
     public record Summary(UUID id, String state, long subtotalPaise, OffsetDateTime createdAt) {}
     public record Order(UUID id, String state, long subtotalPaise, OffsetDateTime createdAt,
-                        OffsetDateTime expiresAt, Address address, List<Line> items, List<Event> events, String paymentState) {}
+                        OffsetDateTime expiresAt, Address address, List<Line> items, List<Event> events, String paymentState, Shipment shipment) {}
     record Existing(UUID id, long cartVersion, UUID addressId) {}
     record Header(UUID id, UUID accountId, UUID reservationId, String state, long subtotalPaise,
                   OffsetDateTime createdAt, OffsetDateTime expiresAt) {}
@@ -74,7 +75,7 @@ public class Orders {
                     VALUES (?, ?, ?, ?, ?)
                     """).params(id, line.sku(), line.name(), line.quantity(), line.unitPricePaise()).update();
         }
-        append(id, "ORDER_PLACED");
+        append(id, "ORDER_PLACED", owner);
         carts.replace(owner, cartVersion, List.of());
         return detail(owner, id);
     }
@@ -100,7 +101,9 @@ public class Orders {
                 """).param(id).query(Event.class).list();
         String paymentState = db.sql("SELECT state FROM simulated_payments WHERE order_id = ?")
                 .param(id).query(String.class).optional().orElse("NOT_STARTED");
-        return new Order(id, h.state(), h.subtotalPaise(), h.createdAt(), h.expiresAt(), address, lines, events, paymentState);
+        var shipment = db.sql("SELECT tracking_code, shipped_at, delivered_at, returned_at FROM shipments WHERE order_id = ?")
+                .param(id).query(Shipment.class).optional().orElse(null);
+        return new Order(id, h.state(), h.subtotalPaise(), h.createdAt(), h.expiresAt(), address, lines, events, paymentState, shipment);
     }
 
     Header header(UUID owner, UUID id, boolean lock) {
@@ -113,7 +116,11 @@ public class Orders {
     }
 
     void append(UUID id, String type) {
-        db.sql("INSERT INTO order_events(order_id, event_type) VALUES (?, ?)").params(id, type).update();
+        append(id, type, null);
+    }
+
+    void append(UUID id, String type, UUID actor) {
+        db.sql("INSERT INTO order_events(order_id, event_type, actor_id) VALUES (?, ?, ?)").params(id, type, actor).update();
     }
 
     static ResponseStatusException conflict(String message) {
