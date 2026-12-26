@@ -3,6 +3,15 @@ import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
+const assistant = process.env.ORDERFLOW_SMOKE_ASSISTANT
+assert([undefined, 'live', 'unavailable'].includes(assistant),
+  'Set ORDERFLOW_SMOKE_ASSISTANT to live or unavailable.')
+const operator = process.env.ORDERFLOW_SMOKE_ADMIN_EMAIL
+const operatorPassword = process.env.ORDERFLOW_SMOKE_ADMIN_PASSWORD
+if (process.env.CI || assistant) {
+  assert(operator && operatorPassword, 'Provision a synthetic operator for this smoke test.')
+}
+
 const origin = process.env.ORDERFLOW_SMOKE_ORIGIN
 const server = origin ? undefined : await preview({
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
@@ -56,6 +65,28 @@ try {
     await dialog.getByRole('button', { name: action, exact: true }).click()
     await page.getByText(email).waitFor()
     if (action === 'Create account') {
+      if (assistant) {
+        await page.getByRole('button', { name: 'Shopping assistant' }).click()
+        await dialog.getByLabel('What are you looking for?').fill('I want a notebook. Recommend only the Notebook BOOK-01.')
+        await dialog.getByRole('button', { name: 'Find products' }).click()
+        if (assistant === 'live') {
+          await dialog.getByRole('button', { name: 'Notebook · ₹125.00' }).waitFor()
+        } else {
+          await dialog.getByText('The assistant is unavailable. You can still search and shop the catalogue.').waitFor()
+        }
+        await dialog.getByLabel('Close').click()
+
+        await page.getByRole('button', { name: 'Policy support' }).click()
+        await dialog.getByLabel('Ask about a policy').fill('In the OrderFlow demo can a signed-in customer request a return after delivery?')
+        await dialog.getByRole('button', { name: 'Find policy answer' }).click()
+        if (assistant === 'live') {
+          await dialog.getByText('Source · Return eligibility', { exact: true }).click()
+          await dialog.locator('details[open]').getByText(/a signed-in customer can request a return after delivery/).waitFor()
+        } else {
+          await dialog.getByText('Policy support is unavailable. You can still view your order activity.').waitFor()
+        }
+        await dialog.getByLabel('Close').click()
+      }
       await page.getByText('Ballpoint pen').click()
       await dialog.getByRole('button', { name: 'Add to cart' }).click()
       await dialog.getByText('Subtotal ₹15.75').waitFor()
@@ -75,6 +106,13 @@ try {
       await dialog.getByText('Status: awaiting payment').waitFor()
       await dialog.getByRole('button', { name: 'Simulate timeout' }).click()
       await dialog.getByText('Payment: pending').waitFor()
+      if (assistant) {
+        await dialog.getByRole('button', { name: 'Explain order status' }).click()
+        const explanation = assistant === 'live'
+          ? 'The order is awaiting payment confirmation.'
+          : 'The assistant is unavailable. Order activity is shown below.'
+        await dialog.getByText(explanation, { exact: true }).waitFor()
+      }
       await dialog.getByRole('button', { name: 'Resolve payment successfully' }).click()
       await dialog.getByText('Status: paid', { exact: true }).waitFor()
       await dialog.getByRole('button', { name: 'Simulate cancellation and refund' }).click()
@@ -97,9 +135,6 @@ try {
     await page.getByRole('button', { name: 'Sign out' }).click()
   }
   // CI provisions a synthetic operator in the disposable database.
-  const operator = process.env.ORDERFLOW_SMOKE_ADMIN_EMAIL
-  const operatorPassword = process.env.ORDERFLOW_SMOKE_ADMIN_PASSWORD
-  if (process.env.CI) assert(operator && operatorPassword, 'CI must provision a synthetic operator')
   if (operator && operatorPassword) {
     const dialog = page.getByRole('dialog')
     const signIn = async (mail, pass) => {
@@ -143,6 +178,18 @@ try {
     await signOut()
     await signIn(operator, operatorPassword)
     await page.getByRole('button', { name: 'Admin dashboard' }).click()
+    if (assistant) {
+      const operations = dialog.getByRole('button', { name: 'Operations assistant' })
+      await operations.click()
+      await dialog.getByRole('button', { name: 'Summarise operations' }).click()
+      if (assistant === 'live') {
+        await dialog.getByText('3 orders and 2 captured payments, with INR 15.75 net after INR 31.50 in refunds.').waitFor()
+        await dialog.getByText(/tracked SKUs are out of stock/).waitFor()
+      } else {
+        await dialog.getByText('The assistant is unavailable. Orders and inventory remain accessible.').waitFor()
+      }
+      await operations.click()
+    }
     await dialog.getByText('paid · ₹15.75', { exact: true }).click()
     await dialog.getByRole('button', { name: 'Dispatch order' }).click()
     await dialog.getByText('Status: shipped', { exact: true }).waitFor()
@@ -185,6 +232,8 @@ try {
     console.log('Lost checkout response recovery, operator dispatch, delivery, tracking, return and refund passed.')
   }
   assert.deepEqual(errors, [])
+  if (assistant === 'live') console.log('Live shopping, cited policy support, order explanation and operations summary passed.')
+  if (assistant === 'unavailable') console.log('Assistant fallbacks and independent checkout passed with the provider unavailable.')
   console.log('Storefront browsing, registration, login, persistent cart, checkout, timeout recovery, payment rejection and refund passed.')
 } finally {
   await browser?.close()
