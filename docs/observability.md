@@ -28,7 +28,7 @@ docker compose -f compose.yaml -f compose.app.yaml -f compose.metrics.yaml \
 
 Open [Grafana](http://127.0.0.1:3000/d/orderflow/orderflow-service-metrics) for request rates by status and p95 quote and order operation latency. Operation labels contain method names and success or error outcomes. Request arguments and user identifiers are excluded from these metrics and operation logs. Checkout error handling and HTTP statuses continue through the existing API handlers.
 
-The k6 probe uses five clients over a 20-second interval against the seeded catalogue. It checks current seed prices, successful responses and p95 below 1 second. This is a reproducible smoke threshold for the local stack. The PostgreSQL quote test counts prepared statements for a two-product quote and expects one lookup. The next performance check uses larger synthetic data and PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` to examine catalogue search and checkout queries.
+The k6 probe uses five clients over a 20-second interval against the seeded catalogue. It checks current seed prices, successful responses and p95 below 1 second. This is a reproducible smoke threshold for the local stack. The PostgreSQL quote test counts prepared statements for a two-product quote and expects one lookup. The catalogue benchmark below checks the SQL plan separately from the HTTP load probe.
 
 Stop the stack with the same Compose files and profiles followed by `down`.
 
@@ -37,3 +37,9 @@ Stop the stack with the same Compose files and profiles followed by `down`.
 The metrics overlay also runs [Jaeger](http://127.0.0.1:16686) for local traces. Use the `orderflow` service filter to inspect a checkout trace. OpenTelemetry exports via local OTLP. The order event stores the W3C trace parent with the transaction. The relay uses it when publishing to Kafka, and the notification consumer restores the parent from the Kafka header. Older events without a trace parent still publish and consume. The trace header carries identifiers only.
 
 The default application profile keeps telemetry export disabled. In the metrics profile every request is sampled for this synthetic demo. CI supplies a known trace ID to the browser's first checkout request and verifies that the same trace reaches the publisher and consumer.
+
+### Catalogue query plans
+
+Run `psql "$ORDERFLOW_EXPLAIN_DB" -v ON_ERROR_STOP=1 -f ops/postgres/explain-catalogue.sql` against a disposable migrated database. The script adds 50,001 synthetic products in a transaction and rolls the inserts back after comparing both query plans. It flushes the GIN pending lists to measure a settled catalogue. A large recent import can produce different plans until index maintenance runs. A selective substring containing trigrams can use the GIN expression indexes on the lower-cased product name and SKU. Inspect the actual scan, buffer counts and execution time before changing indexes. PostgreSQL can still choose a sequential scan for short terms or small tables.
+
+The catalogue migration requires PostgreSQL's [pg_trgm extension](https://www.postgresql.org/docs/17/pgtrgm.html). The database role running Flyway needs permission to install the extension, or the extension can be installed ahead of migration.

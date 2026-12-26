@@ -36,7 +36,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Correlate HTTP API requests and errors with request IDs and completion logs. See [request diagnostics](observability.md).
 - [x] Add [AOP operation timing, Actuator, Prometheus and Grafana with a k6 catalogue and quote load probe](observability.md#local-metrics-and-load). Guard against per-SKU SQL lookups in quote calculation.
 - [x] Propagate [OpenTelemetry trace context](observability.md#checkout-traces) from HTTP requests across the outbox and Kafka delivery.
-- [ ] Inspect slow queries and indexes at realistic synthetic dataset sizes.
+- [x] Verify [catalogue search indexes against a 50,001-product synthetic fixture](observability.md#catalogue-query-plans).
 - [x] Publish [core Java line coverage in CI](testing.md) and track the 90% goal.
 - [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage and add SonarQube checks.
 - [x] Supply [full-stack Docker setup and local startup recovery instructions](containers.md).

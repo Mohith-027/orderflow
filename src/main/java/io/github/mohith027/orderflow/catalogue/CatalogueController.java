@@ -81,9 +81,12 @@ class CatalogueController {
         Specification<Product> filters = (product, query, cb) -> {
             var terms = new ArrayList<Predicate>();
             if (!q.isBlank()) {
-                String term = q.strip().toLowerCase(Locale.ROOT);
-                terms.add(cb.or(cb.gt(cb.locate(cb.lower(product.get("name")), term), 0),
-                        cb.gt(cb.locate(cb.lower(product.get("sku")), term), 0)));
+                // Preserve literal substring semantics while allowing PostgreSQL trigram indexes.
+                String term = q.strip().toLowerCase(Locale.ROOT)
+                        .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+                String pattern = "%" + term + "%";
+                terms.add(cb.or(cb.like(cb.lower(product.get("name")), pattern, '!'),
+                        cb.like(cb.lower(product.get("sku")), pattern, '!')));
             }
             if (category != null) terms.add(cb.equal(product.get("category"), category));
             if (minPaise != null) terms.add(cb.ge(product.get("unitPricePaise"), minPaise));
