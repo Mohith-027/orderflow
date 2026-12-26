@@ -110,8 +110,11 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/me/orders")" = 401
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer invalid' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/me/orders")" = 401
           # Saturate the shared login budget with synthetic malformed requests.
-          statuses="$(seq 1 40 | xargs -P 20 -I % curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/auth/login")"
+          statuses="$(seq 1 40 | xargs -P 20 -n 1 sh -c '
+            curl -sS -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" -d "{}" "$ORDERFLOW_SMOKE_ORIGIN/api/v1/auth/login"
+          ' _)"
           grep -qx 429 <<< "$statuses"
+          echo "Gateway rejected excess authentication requests with HTTP 429."
           "${compose[@]}" stop api
           for attempt in {1..7}; do
             code="$(curl -sS -o /tmp/orderflow-outage.json -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/products")"
