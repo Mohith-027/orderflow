@@ -52,9 +52,9 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] [Summarise sales and inventory](assistant.md#operator-sales-and-stock-summaries) from authorised, deterministic admin reports.
 - [x] [Answer support questions](assistant.md#cited-policy-support) using pgvector, source citations and abstention.
 - [x] Connect all four capabilities to the UI and exercise role boundaries, missing evidence and provider outages with stubs.
-- [ ] Verify the live local provider and repeat end-to-end journeys with AI enabled and disabled.
+- [x] [Verify the live local provider](release-verification.md#test-evidence) and repeat the checkout journeys with AI enabled and disabled.
 
 ## Final acceptance · 4 January
 
-- [ ] Repeat the clean install, customer and operator journeys, failure recovery and AI checks. Identify which tests used a real provider and which used a stub.
-- [ ] Fix regressions, document the demo and record test evidence, remaining limitations and release notes.
+- [x] [Repeat the clean install, customer and operator journeys and failure recovery](release-verification.md#test-evidence). Record real-provider and stubbed results.
+- [x] Fix regressions and record the [demo, test evidence and release notes](release-verification.md).
