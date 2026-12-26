@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { App } from './App'
 import { Checkout } from './Checkout'
 import { Cart } from './Cart'
+import { ShoppingAssistant } from './ShoppingAssistant'
 
 const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
 const page = { items: [pen], total: 1, page: 0, size: 12 }
@@ -197,4 +198,25 @@ test('notification feed retries network errors and links to an order', async () 
   await user.click(screen.getByText('Refresh notifications'))
   await user.click(await screen.findByText('order shipped'))
   expect(openOrder).toHaveBeenCalledWith(id)
+})
+
+test('shopping assistant recovers from an outage and opens a grounded result', async () => {
+  const token = crypto.randomUUID()
+  const openProduct = vi.fn()
+  fetchApi.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json({ products: [pen] }))
+  const user = userEvent.setup()
+
+  render(<ShoppingAssistant token={token} openProduct={openProduct} />)
+  await user.type(screen.getByLabelText('What are you looking for?'), 'a low-cost pen')
+  await user.click(screen.getByRole('button', { name: 'Find products' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('assistant is unavailable')
+  await user.click(screen.getByRole('button', { name: 'Find products' }))
+  await user.click(await screen.findByRole('button', { name: /Ballpoint pen.*₹15.75/ }))
+
+  expect(openProduct).toHaveBeenCalledWith('PEN-01')
+  expect(fetchApi.mock.calls[1]).toMatchObject(['/api/v1/me/assistant/recommendations', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ question: 'a low-cost pen' }),
+  }])
 })

@@ -5,6 +5,7 @@ import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
 import { Account } from './Account'
 import { price, request, type Product, type Results, type Session } from './api'
+import { ShoppingAssistant } from './ShoppingAssistant'
 import { Illustration } from './Illustration'
 
 function Modal({ close, children }: { close: () => void, children: ReactNode }) {
@@ -59,7 +60,7 @@ export function App() {
   const [query, setQuery] = useState(defaults)
   const [search, setSearch] = useState('')
   const [session, setSession] = useState<Session>()
-  const [modal, setModal] = useState<'account' | 'cart' | 'orders' | 'admin' | 'notifications' | { sku: string } | { version: number, subtotal: number } | { orderId: string }>()
+  const [modal, setModal] = useState<'account' | 'cart' | 'orders' | 'admin' | 'notifications' | 'assistant' | { sku: string } | { version: number, subtotal: number } | { orderId: string }>()
   const categories = useResource<string[]>('categories')
   const params = new URLSearchParams({ q: query.q, sort: query.sort, page: String(query.page), size: '12' })
   if (query.category) params.set('category', query.category)
@@ -83,6 +84,7 @@ export function App() {
       {session ? <div className="flex flex-wrap items-center gap-3">
         <span className="break-all">{session.email}</span>
         {session.role === 'CUSTOMER' && <>
+          <button className="outline-btn" onClick={() => setModal('assistant')}>Shopping assistant</button>
           <button className="outline-btn" onClick={() => setModal('orders')}>Orders</button>
           <button className="outline-btn" onClick={() => setModal('notifications')}>Notifications</button>
           <button className="primary" onClick={() => setModal('cart')}>Cart</button>
@@ -146,6 +148,8 @@ export function App() {
           <h2 id="title">Your cart</h2>
           {session && <Cart token={session.token} checkout={(version, subtotal) => setModal({ version, subtotal })} />}
         </div>
+        : modal === 'assistant' && session?.role === 'CUSTOMER' ?
+          <ShoppingAssistant token={session.token} openProduct={sku => setModal({ sku })} />
         : modal === 'notifications' && session?.role === 'CUSTOMER' ?
           <Notifications token={session.token} openOrder={orderId => setModal({ orderId })} />
         : modal === 'admin' && session?.role === 'ADMIN' ? <Admin token={session.token} />

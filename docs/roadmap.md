@@ -45,7 +45,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 
 ## Spring AI · 31 December–3 January
 
-- [ ] Offer natural-language shopping recommendations grounded in available products and current prices.
+- [x] Offer [natural-language shopping recommendations](assistant.md) grounded in available products and current prices.
 - [ ] Explain delays and order status using the signed-in customer's actual order events.
 - [ ] Summarise sales and inventory from authorised, deterministic admin reports.
 - [ ] Answer support questions using retrieval over product and return policies with pgvector, embeddings and source citations. Abstain when evidence is missing.
