@@ -25,3 +25,9 @@ named `orderflow`, configure `SONAR_HOST_URL` and `SONAR_TOKEN` in your shell an
 `./gradlew sonar`. Gradle runs the backend suites, imports full backend JaCoCo
 coverage, and waits for the configured gate. The scanner is opt-in. The default
 CI path requires no SonarQube server or credentials.
+
+The **SonarQube quality gate** workflow can also be launched from GitHub
+Actions. It starts a disposable Community instance on the runner and runs the
+Gradle gate against the full backend coverage report. The scan uses only that
+runner's loopback interface. It needs no repository credentials or SonarCloud
+project.
