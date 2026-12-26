@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -82,7 +83,7 @@ class ApiSecurity {
 
     @Bean
     @Profile("postgres")
-    SecurityFilterChain api(HttpSecurity http, AccountStore accounts) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, AccountStore accounts, Environment environment) throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, error) -> {
             response.setHeader("WWW-Authenticate", "Bearer");
             problem(response, 401, "Unauthorized");
@@ -93,15 +94,20 @@ class ApiSecurity {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/categories",
-                                "/api/v1/products", "/api/v1/products/*").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/quotes", "/api/v1/accounts",
-                                "/api/v1/auth/login").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/me").authenticated()
-                        .requestMatchers("/api/v1/me/**").hasRole("CUSTOMER")
-                        .anyRequest().denyAll())
+                .authorizeHttpRequests(auth -> {
+                    if (environment.matchesProfiles("api-docs")) {
+                        auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
+                                "/swagger-ui.html", "/swagger-ui/**").permitAll();
+                    }
+                    auth.requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/categories",
+                                    "/api/v1/products", "/api/v1/products/*").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/v1/quotes", "/api/v1/accounts",
+                                    "/api/v1/auth/login").permitAll()
+                            .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                            .requestMatchers("/api/v1/me").authenticated()
+                            .requestMatchers("/api/v1/me/**").hasRole("CUSTOMER")
+                            .anyRequest().denyAll();
+                })
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden))
                 .oauth2ResourceServer(oauth -> oauth.authenticationEntryPoint(unauthorized)

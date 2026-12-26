@@ -38,7 +38,7 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Publish [core Java line coverage in CI](testing.md) and track the 90% goal.
 - [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage and add SonarQube checks.
 - [x] Supply [full-stack Docker setup and local startup recovery instructions](containers.md).
-- [ ] Supply OpenAPI/Swagger, architecture and recovery docs and an AWS deployment guide for EC2, RDS and S3. Distinguish local verification from any live deployment.
+- [x] Supply opt-in [OpenAPI/Swagger, architecture and recovery docs](architecture.md) and a [deployment guide for EC2, RDS and S3](aws-deployment.md) with local verification and live deployment status.
 - [x] Verify the clean browser journey with AI disabled, including customer checkout, operator dispatch, customer tracking, rejected payments, retries after a lost response and refunds.
 
 ## Spring AI · 31 December–3 January
