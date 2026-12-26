@@ -13,10 +13,11 @@ function message(error: unknown) {
   return 'Cart unavailable. Reopen your cart to check its current contents.'
 }
 
-export function Cart({ token, product, openCart }: {
+export function Cart({ token, product, openCart, checkout }: {
   token: string
   product?: Product
   openCart?: () => void
+  checkout?: (version: number, subtotal: number) => void
 }) {
   const [basket, setBasket] = useState<Basket>()
   const [error, setError] = useState('')
@@ -93,6 +94,7 @@ export function Cart({ token, product, openCart }: {
       <button className="primary" disabled={busy} onClick={() => save(items)}>Accept updated prices</button>
       <button disabled={busy} onClick={() => save(items.filter(line => !line.priceChanged))}>Remove repriced items</button>
     </>}
+    {!changed && checkout && <button className="primary" disabled={busy} onClick={() => checkout(basket.version, basket.subtotalPaise)}>Checkout</button>}
     <p>Your cart saves items for seven days after each edit. It does not hold stock.</p>
   </>
 }

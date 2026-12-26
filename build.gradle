@@ -26,6 +26,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     implementation 'org.springframework.batch:spring-batch-core'
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql'
@@ -37,7 +38,7 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform {
-        excludeTags 'postgres'
+        excludeTags 'postgres', 'redis'
     }
 }
 
@@ -48,9 +49,25 @@ tasks.register('postgresTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform {
         includeTags 'postgres'
+        excludeTags 'redis'
     }
     outputs.upToDateWhen { false }
     shouldRunAfter test
+    doFirst {
+        if (!System.getenv('ORDERFLOW_TEST_DB_URL')?.startsWith('jdbc:postgresql:')) {
+            throw new GradleException('Set ORDERFLOW_TEST_DB_URL to a dedicated PostgreSQL test database.')
+        }
+    }
+}
+
+tasks.register('redisTest', Test) {
+    group = 'verification'
+    description = 'Run cache recovery and lease tests with disposable PostgreSQL and Redis.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'redis' }
+    outputs.upToDateWhen { false }
+    shouldRunAfter postgresTest
     doFirst {
         if (!System.getenv('ORDERFLOW_TEST_DB_URL')?.startsWith('jdbc:postgresql:')) {
             throw new GradleException('Set ORDERFLOW_TEST_DB_URL to a dedicated PostgreSQL test database.')

@@ -1,4 +1,13 @@
+orderflow:
+  cart-cache:
+    enabled: ${ORDERFLOW_CART_CACHE_ENABLED:false}
 spring:
+  data:
+    redis:
+      host: ${ORDERFLOW_REDIS_HOST:127.0.0.1}
+      port: ${ORDERFLOW_REDIS_PORT:6379}
+      connect-timeout: 500ms
+      timeout: 500ms
   datasource:
     url: ${ORDERFLOW_DB_URL:jdbc:postgresql://localhost:5432/orderflow}
     username: ${ORDERFLOW_DB_USER:orderflow}
