@@ -1,0 +1,65 @@
+name: SonarQube quality gate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/sonar.yml
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Run the backend suites and the local SonarQube gate
+        env:
+          ORDERFLOW_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/orderflow_test
+          SONAR_HOST_URL: http://127.0.0.1:9000
+        run: |
+          export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
+          compose=(docker compose --profile cache --profile events)
+          cleanup() {
+            local result=$?
+            if [ "$result" -ne 0 ]; then docker logs orderflow-sonar || true; fi
+            docker rm -f -v orderflow-sonar > /dev/null 2>&1 || true
+            "${compose[@]}" down -v
+          }
+          trap cleanup EXIT
+
+          # Elasticsearch requires a higher map count on the disposable Linux runner.
+          if [ "$(sysctl -n vm.max_map_count)" -lt 524288 ]; then
+            sudo sysctl -w vm.max_map_count=524288
+          fi
+          docker run -d --name orderflow-sonar -p 127.0.0.1:9000:9000 \
+            -e SONAR_TELEMETRY_ENABLE=false sonarqube:26.12.0.136340-community
+          "${compose[@]}" up -d --wait postgres redis kafka
+          "${compose[@]}" exec -T postgres createdb -U orderflow orderflow_test
+
+          for attempt in {1..60}; do
+            if curl -fsS "$SONAR_HOST_URL/api/system/status" | grep -q '"status":"UP"'; then break; fi
+            sleep 2
+          done
+          curl -fsS "$SONAR_HOST_URL/api/system/status" | grep -q '"status":"UP"'
+          SONAR_TOKEN="$(curl -fsS -u admin:admin -X POST --data-urlencode name=orderflow-ci \
+            "$SONAR_HOST_URL/api/user_tokens/generate" | jq -er .token)"
+          printf '::add-mask::%s\n' "$SONAR_TOKEN"
+          export SONAR_TOKEN
+
+          # The local Community instance analyses the checked-out snapshot as its main branch.
+          env -u GITHUB_ACTIONS -u GITHUB_EVENT_NAME -u GITHUB_EVENT_PATH \
+            -u GITHUB_HEAD_REF -u GITHUB_BASE_REF -u GITHUB_REF -u GITHUB_REF_NAME \
+            ./gradlew --no-daemon sonar -Dsonar.scanner.skipJreProvisioning=true \
+              -Dsonar.scm.revision="$GITHUB_SHA"
