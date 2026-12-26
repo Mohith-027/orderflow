@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'jacoco'
+    id 'org.sonarqube' version '6.3.1.5724'
     id 'org.springframework.boot' version '4.2.1'
 }
 
@@ -39,6 +40,10 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    // Keep Gherkin and the Cucumber event protocol on the same release train.
+    testImplementation enforcedPlatform('io.cucumber:cucumber-bom:7.34.0')
+    testImplementation 'io.cucumber:cucumber-java'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -56,6 +61,9 @@ tasks.register('postgresTest', Test) {
     useJUnitPlatform {
         includeTags 'postgres'
         excludeTags 'redis', 'kafka'
+    }
+    testLogging {
+        exceptionFormat = 'full'
     }
     outputs.upToDateWhen { false }
     shouldRunAfter test
@@ -130,4 +138,30 @@ tasks.register('coreCoverage', JacocoReport) {
     reports {
         xml.required = true
     }
+}
+
+sonar {
+    properties {
+        property 'sonar.projectKey', 'orderflow'
+        property 'sonar.coverage.jacoco.xmlReportPaths',
+                layout.buildDirectory.file('reports/jacoco/sonarCoverage/sonarCoverage.xml').get().asFile.path
+        property 'sonar.qualitygate.wait', 'true'
+    }
+}
+
+tasks.register('sonarCoverage', JacocoReport) {
+    group = 'verification'
+    description = 'Generate full backend JaCoCo XML for a local SonarQube analysis.'
+    dependsOn coverageSuites
+    executionData.from(coverageSuites.collect { suite ->
+        suite.map { it.extensions.getByType(JacocoTaskExtension).destinationFile }
+    })
+    sourceSets sourceSets.main
+    reports {
+        xml.required = true
+    }
+}
+
+tasks.named('sonar') {
+    dependsOn tasks.named('sonarCoverage')
 }
