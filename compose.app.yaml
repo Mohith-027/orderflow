@@ -17,8 +17,21 @@ services:
       kafka:
         condition: service_healthy
 
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      ORDERFLOW_API_URL: http://api:8080
+      ORDERFLOW_REDIS_HOST: redis
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
   storefront:
     build: web
-    depends_on: [api]
+    depends_on: [gateway]
     ports:
       - "127.0.0.1:${ORDERFLOW_WEB_PORT:-8080}:8080"

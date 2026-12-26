@@ -1,6 +1,6 @@
 # Run OrderFlow in Docker
 
-Use Docker with Compose v2. The full stack builds a Java 21 API image and a production React image. Nginx serves the storefront and forwards API requests on the same origin. PostgreSQL persists to a named volume. Redis caches carts, and Kafka carries asynchronous order events. The API container has no published host port.
+Use Docker with Compose v2. The full stack builds Java 21 API and gateway images and a production React image. Nginx serves the storefront and forwards same-origin requests to [Spring Cloud Gateway](gateway.md). PostgreSQL persists to a named volume. Redis caches carts, and Kafka carries asynchronous order events. The API and gateway containers use private Compose endpoints.
 
 Run these commands from the repository root in a shell with OpenSSL. Keep the generated local database password for the lifetime of the volume.
 

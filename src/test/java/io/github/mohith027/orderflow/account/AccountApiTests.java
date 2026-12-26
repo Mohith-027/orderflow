@@ -2,6 +2,8 @@ package io.github.mohith027.orderflow.account;
 
 import java.util.UUID;
 
+import com.nimbusds.jwt.SignedJWT;
+
 import io.github.mohith027.orderflow.PostgresApiSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -40,6 +42,22 @@ class AccountApiTests extends PostgresApiSupport {
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
         jdbc.update("delete from accounts where email = ?", "demo@example.test");
         mvc.perform(get("/api/v1/me").header("Authorization", token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void publishesOnlyThePublicKeyForGatewayVerification() throws Exception {
+        String token = customer().substring("Bearer ".length());
+        String keyId = SignedJWT.parse(token).getHeader().getKeyID();
+
+        mvc.perform(get("/internal/jwks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
+                .andExpect(jsonPath("$.keys[0].kid").value(keyId))
+                .andExpect(jsonPath("$.keys[0].n").isString())
+                .andExpect(jsonPath("$.keys[0].e").isString())
+                .andExpect(jsonPath("$.keys[0].d").doesNotExist())
+                .andExpect(jsonPath("$.keys[0].p").doesNotExist())
+                .andExpect(jsonPath("$.keys[0].q").doesNotExist());
     }
 
     @Test
