@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'jacoco'
     id 'org.springframework.boot' version '4.2.1'
 }
 
@@ -24,6 +25,7 @@ dependencies {
     implementation 'org.springframework.security:spring-security-oauth2-resource-server'
     implementation 'org.springframework.security:spring-security-oauth2-jose'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1'
 
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
@@ -89,5 +91,40 @@ tasks.register('kafkaTest', Test) {
         if (!System.getenv('ORDERFLOW_TEST_DB_URL')?.startsWith('jdbc:postgresql:')) {
             throw new GradleException('Set ORDERFLOW_TEST_DB_URL to a dedicated PostgreSQL test database.')
         }
+    }
+}
+
+
+jacoco {
+    toolVersion = '0.8.13'
+}
+
+def coverageSuites = ['test', 'postgresTest', 'redisTest', 'kafkaTest'].collect { tasks.named(it, Test) }
+
+tasks.named('jacocoTestReport', JacocoReport) {
+    dependsOn tasks.named('test')
+    reports {
+        xml.required = true
+    }
+}
+
+tasks.register('coreCoverage', JacocoReport) {
+    group = 'verification'
+    description = 'Measure core checkout and fulfilment line coverage across all backend suites.'
+    dependsOn coverageSuites
+    executionData.from(coverageSuites.collect { suite ->
+        suite.map { it.extensions.getByType(JacocoTaskExtension).destinationFile }
+    })
+    sourceDirectories.from(sourceSets.main.allJava.srcDirs)
+    classDirectories.from(sourceSets.main.output.classesDirs.asFileTree.matching {
+        include '**/quote/QuoteService.class', '**/quote/QuoteService$*.class',
+                '**/inventory/Reservations.class', '**/inventory/Reservations$*.class',
+                '**/cart/Carts.class', '**/cart/Carts$*.class',
+                '**/order/Orders.class', '**/order/Orders$*.class',
+                '**/order/Payments.class', '**/order/Payments$*.class',
+                '**/order/Fulfilment.class', '**/order/Fulfilment$*.class'
+    })
+    reports {
+        xml.required = true
     }
 }

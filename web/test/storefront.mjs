@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } })
+const origin = process.env.ORDERFLOW_SMOKE_ORIGIN
+const server = origin ? undefined : await preview({
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+})
 let browser
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome' })
@@ -11,7 +14,7 @@ try {
   page.setDefaultTimeout(10000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('http://127.0.0.1:4173/')
+  await page.goto(origin || 'http://127.0.0.1:4173/')
   await page.getByText('Notebook', { exact: true }).waitFor()
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 820 })
@@ -168,5 +171,5 @@ try {
   console.log('Storefront browsing, registration, login, persistent cart, checkout, timeout recovery, payment rejection and refund passed.')
 } finally {
   await browser?.close()
-  await server.close()
+  await server?.close()
 }

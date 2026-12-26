@@ -9,6 +9,12 @@ spring:
     problemdetails:
       enabled: true
 
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 logging:
   pattern:
     level: "%5p [correlationId=%X{correlationId:-}]"

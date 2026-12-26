@@ -41,7 +41,7 @@ jobs:
           trap 'if [ -n "${api_pid:-}" ]; then kill "$api_pid" || true; fi; docker compose --profile cache --profile events down' EXIT
           docker compose --profile cache --profile events up -d --wait postgres redis kafka
           docker compose exec -T postgres createdb -U orderflow orderflow_test
-          ./gradlew --no-daemon clean build postgresTest redisTest kafkaTest
+          ./gradlew --no-daemon clean build coreCoverage
           # Reset the disposable broker before switching from test DB to browser DB.
           docker compose --profile events rm -fsv kafka
           docker compose --profile events up -d --wait kafka
@@ -53,4 +53,54 @@ jobs:
           export ORDERFLOW_SMOKE_ADMIN_PASSWORD="$(openssl rand -hex 24)"
           curl -fsS -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$ORDERFLOW_SMOKE_ADMIN_EMAIL" "$ORDERFLOW_SMOKE_ADMIN_PASSWORD")" http://127.0.0.1:8080/api/v1/accounts > /dev/null
           docker compose exec -T postgres psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 -c "UPDATE accounts SET role='ADMIN' WHERE email='operator@example.test'"
+          npm --prefix web run smoke
+
+      - name: Summarise core backend line coverage
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          from xml.etree import ElementTree
+
+          report = ElementTree.parse('build/reports/jacoco/coreCoverage/coreCoverage.xml')
+          line = report.find('./counter[@type="LINE"]')
+          covered = int(line.attrib['covered'])
+          total = covered + int(line.attrib['missed'])
+          print(f'Core backend line coverage: **{covered / total:.1%}** ({covered}/{total}), target **90%**.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-backend-coverage
+          path: build/reports/jacoco/coreCoverage/
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Verify checkout through the production container images
+        env:
+          ORDERFLOW_SMOKE_ORIGIN: http://127.0.0.1:8080
+          ORDERFLOW_EVENTS_ENABLED: 'true'
+          ORDERFLOW_SMOKE_ADMIN_EMAIL: operator@example.test
+        run: |
+          export ORDERFLOW_DB_PASSWORD="$(openssl rand -hex 24)"
+          export ORDERFLOW_SMOKE_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          compose=(docker compose -f compose.yaml -f compose.app.yaml --profile cache --profile events)
+          cleanup() {
+            local status=$?
+            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront kafka; fi
+            "${compose[@]}" down -v
+          }
+          trap cleanup EXIT
+          "${compose[@]}" up -d --build --wait
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$ORDERFLOW_SMOKE_ORIGIN/actuator/health"
+          curl -fsS -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$ORDERFLOW_SMOKE_ADMIN_EMAIL" "$ORDERFLOW_SMOKE_ADMIN_PASSWORD")" "$ORDERFLOW_SMOKE_ORIGIN/api/v1/accounts" > /dev/null
+          "${compose[@]}" exec -T postgres psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 -c "UPDATE accounts SET role='ADMIN' WHERE email='operator@example.test'"
+          npm --prefix web ci --ignore-scripts
           npm --prefix web run smoke
