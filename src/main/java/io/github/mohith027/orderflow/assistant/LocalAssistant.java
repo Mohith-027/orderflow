@@ -32,7 +32,7 @@ class LocalAssistant {
     }
 
     @Bean
-    ChatModel assistantModel(OllamaApi ollama, @Value("${orderflow.ai.model:qwen2.5:1.5b}") String model) {
+    ChatModel localChatModel(OllamaApi ollama, @Value("${orderflow.ai.model:qwen2.5:1.5b}") String model) {
         return OllamaChatModel.builder().ollamaApi(ollama)
                 .options(OllamaChatOptions.builder().model(model).temperature(0.0).maxTokens(128).build())
                 .build();
