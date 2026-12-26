@@ -40,7 +40,9 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-    testImplementation 'io.cucumber:cucumber-java:7.34.0'
+    // Keep Gherkin and the Cucumber event protocol on the same release train.
+    testImplementation enforcedPlatform('io.cucumber:cucumber-bom:7.34.0')
+    testImplementation 'io.cucumber:cucumber-java'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
