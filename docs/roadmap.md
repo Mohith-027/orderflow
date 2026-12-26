@@ -19,8 +19,8 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 
 - [x] [Reserve inventory transactionally](inventory.md). Compare locking approaches and atomic updates. Prove that concurrent requests cannot oversell the last unit.
 - [x] Add the [customer cart API](accounts.md#customer-cart), expiry and transactional price checks.
-- [ ] Integrate the cart with order placement and Redis caching. Exercise distributed locking and stale-cache recovery.
-- [ ] Place an order once per idempotency key. Snapshot prices, enforce ownership and verify retries.
+- [ ] Add Redis caching to the cart. Exercise distributed locking and stale-cache recovery.
+- [x] [Place an order once per idempotency key](checkout.md). Snapshot prices, enforce ownership and verify retries.
 - [ ] Implement simulated payment success, timeout, rejection and refunds. Handle duplicate callbacks.
 - [ ] Coordinate the checkout saga. Release inventory or compensate payments on failure. Schedule expiry of abandoned reservations and orders.
 - [x] Connect the customer cart screen and verify persistence through sign-out and sign-in.

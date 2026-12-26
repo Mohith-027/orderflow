@@ -1,0 +1,127 @@
+package io.github.mohith027.orderflow.order;
+
+import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import com.jayway.jsonpath.JsonPath;
+import io.github.mohith027.orderflow.PostgresApiSupport;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class OrderApiTests extends PostgresApiSupport {
+    static final String PATH = "/api/v1/me/orders";
+    static final String SKU = "ORDER-DEMO";
+    private final String email = UUID.randomUUID() + "@example.test";
+    private final String otherEmail = UUID.randomUUID() + "@example.test";
+    private String token, otherToken;
+    private UUID owner, otherOwner, address, otherAddress;
+    @Autowired Orders orders;
+
+    @BeforeEach
+    void seed() throws Exception {
+        jdbc.update("insert into products(sku,name,unit_price_paise) values (?, 'Demo', 1000)", SKU);
+        jdbc.update("insert into inventory(sku,on_hand) values (?, 3)", SKU);
+        token = register(email);
+        otherToken = register(otherEmail);
+        owner = account(email);
+        otherOwner = account(otherEmail);
+        address = createAddress(token);
+        otherAddress = createAddress(otherToken);
+        saveCart(token, 0, 2).andExpect(status().isOk());
+        saveCart(otherToken, 0, 2).andExpect(status().isOk());
+    }
+
+    @AfterEach
+    void clean() {
+        jdbc.update("delete from orders where account_id in (?,?)", owner, otherOwner);
+        jdbc.update("delete from reservations where account_id in (?,?)", owner, otherOwner);
+        jdbc.update("delete from accounts where id in (?,?)", owner, otherOwner);
+        jdbc.update("delete from products where sku = ?", SKU);
+    }
+
+    @Test
+    void retriesReturnSameSnapshotAndOrdersArePrivate() throws Exception {
+        UUID key = UUID.randomUUID();
+        place(token, key, 1, otherAddress).andExpect(status().isNotFound());
+        String body = place(token, key, 1, address).andExpect(status().isOk())
+                .andExpect(jsonPath("$.subtotalPaise").value(2000))
+                .andExpect(jsonPath("$.state").value("AWAITING_PAYMENT"))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        assertThat(jdbc.queryForObject("select reserved from inventory where sku=?", Integer.class, SKU)).isEqualTo(2);
+        jdbc.update("update products set unit_price_paise = 1500 where sku = ?", SKU);
+        jdbc.update("delete from addresses where id=?", address);
+        place(token, key, 1, address).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id)).andExpect(jsonPath("$.items[0].unitPricePaise").value(1000))
+                .andExpect(jsonPath("$.address.city").value("Demo City"))
+                .andExpect(jsonPath("$.events.length()").value(1));
+        place(token, key, 2, address).andExpect(status().isConflict());
+        mvc.perform(get(PATH + "/" + id).header("Authorization", otherToken)).andExpect(status().isNotFound());
+        mvc.perform(get(PATH).header("Authorization", otherToken)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(PATH).header("Authorization", token)).andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(get("/api/v1/me/cart").header("Authorization", token)).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void shortageAndRepricingRollBackWithoutClearingCart() throws Exception {
+        place(token, UUID.randomUUID(), 1, address).andExpect(status().isOk());
+        place(otherToken, UUID.randomUUID(), 1, otherAddress).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from orders where account_id=?", Long.class, otherOwner)).isZero();
+        mvc.perform(get("/api/v1/me/cart").header("Authorization", otherToken)).andExpect(jsonPath("$.items[0].quantity").value(2));
+        jdbc.update("update products set unit_price_paise=1500 where sku=?", SKU);
+        place(otherToken, UUID.randomUUID(), 1, otherAddress).andExpect(status().isConflict());
+    }
+
+    @Test
+    void concurrentReplaysReserveOnlyOnce() throws Exception {
+        UUID key = UUID.randomUUID();
+        var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> { barrier.await(5, TimeUnit.SECONDS); return orders.place(owner, key, 1, address); });
+            var b = pool.submit(() -> { barrier.await(5, TimeUnit.SECONDS); return orders.place(owner, key, 1, address); });
+            assertThat(a.get(10, TimeUnit.SECONDS).id()).isEqualTo(b.get(10, TimeUnit.SECONDS).id());
+        }
+        assertThat(jdbc.queryForObject("select reserved from inventory where sku=?", Integer.class, SKU)).isEqualTo(2);
+    }
+
+    private String register(String email) throws Exception {
+        String password = UUID.randomUUID().toString();
+        credentials("/accounts", email, password).andExpect(status().isCreated());
+        return login(email, password);
+    }
+
+    private UUID account(String email) {
+        return jdbc.queryForObject("select id from accounts where email=?", UUID.class, email);
+    }
+
+    private UUID createAddress(String token) throws Exception {
+        String body = mvc.perform(post("/api/v1/me/addresses").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"recipient":"Demo","street":"1 Example Lane","city":"Demo City","region":"Demo","pin":"500001"}
+                """)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    private ResultActions place(String auth, UUID key, long version, UUID destination) throws Exception {
+        return mvc.perform(post(PATH).header("Authorization", auth).contentType(MediaType.APPLICATION_JSON).content("""
+                {"idempotencyKey":"%s","cartVersion":%d,"addressId":"%s"}
+                """.formatted(key, version, destination)));
+    }
+
+    private ResultActions saveCart(String auth, long version, int quantity) throws Exception {
+        return mvc.perform(put("/api/v1/me/cart").header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                {"version":%d,"items":[{"sku":"%s","quantity":%d,"expectedUnitPricePaise":1000}]}
+                """.formatted(version, SKU, quantity)));
+    }
+}
