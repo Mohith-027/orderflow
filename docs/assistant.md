@@ -20,3 +20,12 @@ catalogue browsing have no dependency on the assistant.
 The PostgreSQL integration suite uses a stubbed `ChatModel` for selection,
 no-match responses and outages. Frontend tests stub the HTTP API. Live local
 Ollama quality and performance require a separate demo run.
+
+## Order explanations
+
+Open a signed-in customer's order and select **Explain order status**. The API
+verifies ownership before invoking the model. The model receives only the
+current order state and up to 12 known activity events with timestamps. The
+server supplies the status text and renders any selected event from the
+recorded timeline. If the model supplies no valid citation, the response shows
+only the current state. The original activity remains available during an outage.

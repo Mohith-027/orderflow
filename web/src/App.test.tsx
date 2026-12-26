@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
-import { Checkout } from './Checkout'
+import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
 import { ShoppingAssistant } from './ShoppingAssistant'
 
@@ -218,5 +218,31 @@ test('shopping assistant recovers from an outage and opens a grounded result', a
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token },
     body: JSON.stringify({ question: 'a low-cost pen' }),
+  }])
+})
+
+test('order explanation can fail while the recorded activity remains visible', async () => {
+  const id = crypto.randomUUID()
+  const token = crypto.randomUUID()
+  const occurredAt = '2026-12-26T10:00:00Z'
+  const event = { eventType: 'PAYMENT_TIMEOUT', occurredAt }
+  fetchApi.mockResolvedValueOnce(json({
+    id, state: 'AWAITING_PAYMENT', paymentState: 'PENDING', subtotalPaise: 12500, expiresAt: occurredAt,
+    items: [], address: { recipient: 'Demo', street: 'Example Lane', city: 'Demo', region: 'Demo', pin: '500001' },
+    events: [event],
+  })).mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json({
+    summary: 'The order is awaiting payment confirmation.', highlight: 'The initial payment response timed out.',
+    evidence: event,
+  }))
+  const user = userEvent.setup()
+  render(<OrderHistory token={token} initialId={id} />)
+  const button = await screen.findByRole('button', { name: 'Explain order status' })
+  await user.click(button)
+  await screen.findByText(/assistant is unavailable/)
+  expect(screen.getByText('payment timeout')).toBeTruthy()
+  await user.click(button)
+  await screen.findByText(/initial payment response timed out/)
+  expect(fetchApi.mock.calls[2]).toMatchObject(['/api/v1/me/orders/' + id + '/explanation', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token },
   }])
 })
