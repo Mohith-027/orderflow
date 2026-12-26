@@ -13,11 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@TestPropertySource(properties = "orderflow.expiry.enabled=false")
 class OrderApiTests extends PostgresApiSupport {
     static final String PATH = "/api/v1/me/orders";
     static final String SKU = "ORDER-DEMO";
@@ -26,6 +28,7 @@ class OrderApiTests extends PostgresApiSupport {
     private String token, otherToken;
     private UUID owner, otherOwner, address, otherAddress;
     @Autowired Orders orders;
+    @Autowired Payments payments;
 
     @BeforeEach
     void seed() throws Exception {
@@ -92,6 +95,88 @@ class OrderApiTests extends PostgresApiSupport {
             assertThat(a.get(10, TimeUnit.SECONDS).id()).isEqualTo(b.get(10, TimeUnit.SECONDS).id());
         }
         assertThat(jdbc.queryForObject("select reserved from inventory where sku=?", Integer.class, SKU)).isEqualTo(2);
+    }
+
+    @Test
+    void captureAndRefundAreIdempotentAndOwnerScoped() throws Exception {
+        UUID id = orderId();
+        payment(otherToken, id, "/payment", "SUCCESS").andExpect(status().isNotFound());
+        payment(token, id, "/payment", "SUCCESS").andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentState").value("CAPTURED"))
+                .andExpect(jsonPath("$.amountPaise").value(2000));
+        payment(token, id, "/payment", "SUCCESS").andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderState").value("PAID"));
+        payment(token, id, "/payment/completion", "SUCCESS").andExpect(status().isOk());
+        payment(token, id, "/payment/completion", "REJECTED").andExpect(status().isConflict());
+        assertStock(1, 0);
+        mvc.perform(put(PATH + "/" + id + "/refund").header("Authorization", otherToken))
+                .andExpect(status().isNotFound());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(PATH + "/" + id + "/refund").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.orderState").value("REFUNDED"));
+        }
+        assertStock(3, 0);
+        mvc.perform(get(PATH + "/" + id).header("Authorization", token))
+                .andExpect(jsonPath("$.events.length()").value(3));
+    }
+
+    @Test
+    void rejectedPaymentReleasesStockOnlyOnce() throws Exception {
+        UUID id = orderId();
+        for (int i = 0; i < 2; i++) {
+            payment(token, id, "/payment", "REJECTED").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.orderState").value("PAYMENT_FAILED"));
+        }
+        assertStock(3, 0);
+        payment(token, id, "/payment", "SUCCESS").andExpect(status().isConflict());
+    }
+
+    @Test
+    void timeoutCanResolveBeforeDeadline() throws Exception {
+        UUID id = orderId();
+        payment(token, id, "/payment", "TIMEOUT").andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentState").value("PENDING"));
+        assertStock(3, 2);
+        payment(token, id, "/payment/completion", "SUCCESS").andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderState").value("PAID"));
+        assertStock(1, 0);
+    }
+
+    @Test
+    void abandonedHoldExpiresAndLateCaptureIsCompensated() throws Exception {
+        UUID id = orderId();
+        payment(token, id, "/payment", "TIMEOUT").andExpect(status().isOk());
+        jdbc.update("""
+                update reservations set expires_at = now() - interval '1 second'
+                where id = (select reservation_id from orders where id = ?)
+                """, id);
+        assertThat(payments.expireOne()).isTrue();
+        assertThat(payments.expireOne()).isFalse();
+        assertStock(3, 0);
+        for (int i = 0; i < 2; i++) {
+            payment(token, id, "/payment/completion", "SUCCESS").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.orderState").value("EXPIRED"))
+                    .andExpect(jsonPath("$.paymentState").value("REFUNDED"));
+        }
+        assertStock(3, 0);
+        mvc.perform(get(PATH + "/" + id).header("Authorization", token))
+                .andExpect(jsonPath("$.events.length()").value(4));
+    }
+
+    private UUID orderId() throws Exception {
+        String body = place(token, UUID.randomUUID(), 1, address).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    private ResultActions payment(String auth, UUID id, String path, String outcome) throws Exception {
+        return mvc.perform(put(PATH + "/" + id + path).header("Authorization", auth)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"%s\"}".formatted(outcome)));
+    }
+
+    private void assertStock(int onHand, int reserved) {
+        assertThat(jdbc.queryForMap("select on_hand, reserved from inventory where sku=?", SKU))
+                .containsEntry("on_hand", onHand).containsEntry("reserved", reserved);
     }
 
     private String register(String email) throws Exception {

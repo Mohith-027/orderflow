@@ -33,7 +33,7 @@ public class Orders {
     public record Event(String eventType, OffsetDateTime occurredAt) {}
     public record Summary(UUID id, String state, long subtotalPaise, OffsetDateTime createdAt) {}
     public record Order(UUID id, String state, long subtotalPaise, OffsetDateTime createdAt,
-                        OffsetDateTime expiresAt, Address address, List<Line> items, List<Event> events) {}
+                        OffsetDateTime expiresAt, Address address, List<Line> items, List<Event> events, String paymentState) {}
     record Existing(UUID id, long cartVersion, UUID addressId) {}
     record Header(UUID id, UUID accountId, UUID reservationId, String state, long subtotalPaise,
                   OffsetDateTime createdAt, OffsetDateTime expiresAt) {}
@@ -98,7 +98,9 @@ public class Orders {
         var events = db.sql("""
                 SELECT event_type, occurred_at FROM order_events WHERE order_id = ? ORDER BY id
                 """).param(id).query(Event.class).list();
-        return new Order(id, h.state(), h.subtotalPaise(), h.createdAt(), h.expiresAt(), address, lines, events);
+        String paymentState = db.sql("SELECT state FROM simulated_payments WHERE order_id = ?")
+                .param(id).query(String.class).optional().orElse("NOT_STARTED");
+        return new Order(id, h.state(), h.subtotalPaise(), h.createdAt(), h.expiresAt(), address, lines, events, paymentState);
     }
 
     Header header(UUID owner, UUID id, boolean lock) {

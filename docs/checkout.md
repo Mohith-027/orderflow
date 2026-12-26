@@ -13,3 +13,17 @@ Generate a unique UUID per intended order and retain it when retrying that exact
 Placing an order locks the account and cart, verifies current prices, reserves stock, persists the order and event, then clears the cart in the same database transaction. A failure rolls back all these changes. No AI or payment service is called here. GET `/api/v1/me/orders?page=0&size=20` lists only the customer's orders, and GET `/api/v1/me/orders/{id}` returns details.
 
 Verify with `./gradlew postgresTest --tests '*OrderApiTests'`.
+
+## Simulated payments and refunds
+
+All payment endpoints require the same customer bearer token. There is no external payment processor, card entry, credential or real money transfer.
+
+- PUT `/api/v1/me/orders/{id}/payment` with `{"outcome":"SUCCESS"}` captures the simulated amount and consumes the hold. `REJECTED` releases the hold. `TIMEOUT` records a pending attempt while the stock remains held.
+- Repeat the same request safely. The order ID identifies the single payment, and the amount comes from the saved order. A different start outcome on an existing payment returns 409.
+- Resolve a pending timeout with PUT `/api/v1/me/orders/{id}/payment/completion` and `{"outcome":"SUCCESS"}` or `{"outcome":"REJECTED"}`. Repeated identical completions do not charge or release stock twice. Conflicting completions return 409.
+- The scheduler expires unpaid orders after the reservation deadline. A success arriving after expiry is compensated by a simulated refund, with the order remaining EXPIRED. The payment and order event record the compensation.
+- PUT `/api/v1/me/orders/{id}/refund` refunds a paid, undispatched order in full and restores inventory. Repeating the request returns the same outcome.
+
+Payment actions lock the order row before any inventory transition. The simulated ledger, inventory changes, order state and events commit or roll back together. When fulfilment is added, the refund guard must also handle shipment/return states.
+
+The PostgreSQL tests exercise success, rejection, timeout recovery, duplicate requests, cross-account access, expiry and late compensation. They use genuine database transactions and a deliberately simulated provider.
