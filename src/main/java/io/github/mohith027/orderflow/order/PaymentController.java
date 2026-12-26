@@ -31,6 +31,11 @@ class PaymentController {
         return payments.complete(OrderController.owner(user), id, input.outcome());
     }
 
+    @PutMapping("/cancel")
+    Payments.Result cancel(Principal user, @PathVariable UUID id) {
+        return payments.cancel(OrderController.owner(user), id);
+    }
+
     @PutMapping("/refund")
     Payments.Result refund(Principal user, @PathVariable UUID id) {
         return payments.refund(OrderController.owner(user), id);

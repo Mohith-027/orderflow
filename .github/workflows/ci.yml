@@ -45,4 +45,8 @@ jobs:
           ORDERFLOW_CART_CACHE_ENABLED=true java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=postgres &
           api_pid=$!
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/actuator/health
+          export ORDERFLOW_SMOKE_ADMIN_EMAIL=operator@example.test
+          export ORDERFLOW_SMOKE_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          curl -fsS -H 'Content-Type: application/json' -d "$(printf '{"email":"%s","password":"%s"}' "$ORDERFLOW_SMOKE_ADMIN_EMAIL" "$ORDERFLOW_SMOKE_ADMIN_PASSWORD")" http://127.0.0.1:8080/api/v1/accounts > /dev/null
+          docker compose exec -T postgres psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 -c "UPDATE accounts SET role='ADMIN' WHERE email='operator@example.test'"
           npm --prefix web run smoke

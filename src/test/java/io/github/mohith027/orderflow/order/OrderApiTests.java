@@ -163,6 +163,57 @@ class OrderApiTests extends PostgresApiSupport {
                 .andExpect(jsonPath("$.events.length()").value(4));
     }
 
+    @Test
+    void cancellationWithLateCaptureDoesNotReopenOrRestockTwice() throws Exception {
+        UUID id = orderId();
+        payment(token, id, "/payment", "TIMEOUT").andExpect(status().isOk());
+        mvc.perform(put(PATH + "/" + id + "/cancel").header("Authorization", otherToken)).andExpect(status().isNotFound());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(PATH + "/" + id + "/cancel").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.orderState").value("CANCELLED"));
+            payment(token, id, "/payment/completion", "SUCCESS").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.orderState").value("CANCELLED"))
+                    .andExpect(jsonPath("$.paymentState").value("REFUNDED"));
+        }
+        assertStock(3, 0);
+    }
+
+    @Test
+    void onlyOperatorCanDispatchAndReturnRestocksExactlyOnce() throws Exception {
+        UUID id = orderId();
+        String adminPath = "/api/v1/admin/orders/" + id;
+        // Existing test account role is changed only in this disposable database.
+        jdbc.update("update accounts set role='ADMIN' where id=?", otherOwner);
+        mvc.perform(get("/api/v1/admin/orders").header("Authorization", otherToken)).andExpect(status().isOk());
+        mvc.perform(get(adminPath)).andExpect(status().isUnauthorized());
+        mvc.perform(put(adminPath + "/dispatch").header("Authorization", token)).andExpect(status().isForbidden());
+        mvc.perform(put(adminPath + "/dispatch").header("Authorization", otherToken)).andExpect(status().isConflict());
+        payment(token, id, "/payment", "SUCCESS").andExpect(status().isOk());
+        mvc.perform(put(adminPath + "/deliver").header("Authorization", otherToken)).andExpect(status().isConflict());
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(adminPath + "/dispatch").header("Authorization", otherToken))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.shipment.trackingCode").value("DEMO-" + id));
+        }
+        mvc.perform(put(PATH + "/" + id + "/refund").header("Authorization", token)).andExpect(status().isConflict());
+        mvc.perform(put(PATH + "/" + id + "/return").header("Authorization", token)).andExpect(status().isConflict());
+        mvc.perform(put(adminPath + "/deliver").header("Authorization", otherToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("DELIVERED"));
+        mvc.perform(put(adminPath + "/receive-return").header("Authorization", otherToken)).andExpect(status().isConflict());
+        mvc.perform(put(PATH + "/" + id + "/return").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("RETURN_REQUESTED"));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(adminPath + "/receive-return").header("Authorization", otherToken))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("REFUNDED"))
+                    .andExpect(jsonPath("$.shipment.returnedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.paymentState").value("REFUNDED"));
+        }
+        assertStock(3, 0);
+        assertThat(jdbc.queryForObject("select actor_id from order_events where order_id=? and event_type='RETURN_RECEIVED'",
+                UUID.class, id)).isEqualTo(otherOwner);
+        mvc.perform(get(PATH + "/" + id).header("Authorization", token))
+                .andExpect(jsonPath("$.events.length()").value(7));
+    }
+
     private UUID orderId() throws Exception {
         String body = place(token, UUID.randomUUID(), 1, address).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

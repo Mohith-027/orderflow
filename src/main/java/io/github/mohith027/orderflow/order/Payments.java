@@ -47,7 +47,7 @@ public class Payments {
                 VALUES (?, ?, 'PENDING', ?)
                 """).params(id, outcome.name(), order.subtotalPaise()).update();
         if (outcome == Outcome.TIMEOUT) {
-            orders.append(id, "PAYMENT_TIMEOUT");
+            orders.append(id, "PAYMENT_TIMEOUT", owner);
             return result(id, order.state(), payment(id));
         }
         return resolveLocked(order, Resolution.valueOf(outcome.name()));
@@ -73,25 +73,25 @@ public class Payments {
             if (order.state().equals("AWAITING_PAYMENT") && reservations.consume(order.accountId(), order.reservationId())) {
                 next = "PAID";
                 paymentState = "CAPTURED";
-                orders.append(id, "PAYMENT_CAPTURED");
+                orders.append(id, "PAYMENT_CAPTURED", order.accountId());
             } else {
                 // A late capture after the hold expired is compensated in the simulator.
                 expire(order);
-                next = "EXPIRED";
+                next = order.state().equals("CANCELLED") ? "CANCELLED" : "EXPIRED";
                 paymentState = "REFUNDED";
-                orders.append(id, "PAYMENT_COMPENSATED");
+                orders.append(id, "PAYMENT_COMPENSATED", order.accountId());
             }
         } else {
             boolean timedOut = !order.state().equals("AWAITING_PAYMENT") || expired(order);
             if (timedOut) {
                 expire(order);
-                next = "EXPIRED";
+                next = order.state().equals("CANCELLED") ? "CANCELLED" : "EXPIRED";
             } else {
                 reservations.release(order.accountId(), order.reservationId());
                 next = "PAYMENT_FAILED";
             }
             paymentState = "REJECTED";
-            orders.append(id, "PAYMENT_REJECTED");
+            orders.append(id, "PAYMENT_REJECTED", order.accountId());
         }
         transition(id, next);
         db.sql("""
@@ -108,8 +108,17 @@ public class Payments {
         if (!order.state().equals("PAID") || previous == null || !previous.state().equals("CAPTURED")) {
             throw Orders.conflict("Only a paid, undispatched order can be refunded.");
         }
+        return refundLocked(order, owner);
+    }
+
+    // Called only after locking the order and validating the transition.
+    Result refundLocked(Orders.Header order, UUID actor) {
+        UUID id = order.id();
+        var previous = payment(id);
+        if (previous == null || !previous.state().equals("CAPTURED"))
+            throw Orders.conflict("Captured payment required.");
         // Restock exactly once, in the same transaction. Sorted SKU locking matches reservation updates.
-        for (var line : orders.detail(owner, id).items()) {
+        for (var line : orders.detail(order.accountId(), id).items()) {
             int updated = db.sql("""
                     UPDATE inventory SET on_hand = on_hand + ?, version = version + 1
                     WHERE sku = ? AND on_hand <= 1000000000 - ?
@@ -119,8 +128,20 @@ public class Payments {
         transition(id, "REFUNDED");
         db.sql("UPDATE simulated_payments SET state = 'REFUNDED', updated_at = now() WHERE order_id = ?")
                 .param(id).update();
-        orders.append(id, "ORDER_REFUNDED");
+        orders.append(id, "ORDER_REFUNDED", actor);
         return result(id, "REFUNDED", payment(id));
+    }
+
+    @Transactional
+    public Result cancel(UUID owner, UUID id) {
+        var order = orders.header(owner, id, true);
+        if (order.state().equals("CANCELLED") || order.state().equals("REFUNDED")) return result(id, order.state(), payment(id));
+        if (order.state().equals("PAID")) return refund(owner, id);
+        if (!order.state().equals("AWAITING_PAYMENT")) throw Orders.conflict("Order cannot be cancelled.");
+        reservations.release(owner, order.reservationId());
+        transition(id, "CANCELLED");
+        orders.append(id, "ORDER_CANCELLED", owner);
+        return result(id, "CANCELLED", payment(id));
     }
 
     @Transactional

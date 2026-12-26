@@ -3,14 +3,15 @@ import { ApiError, price, request } from './api'
 
 type Destination = { recipient: string, street: string, city: string, region: string, pin: string }
 type Address = Destination & { id: string }
-type Summary = { id: string, state: string, subtotalPaise: number, createdAt: string }
-type Order = Summary & {
+export type Summary = { id: string, state: string, subtotalPaise: number, createdAt: string }
+export type Order = Summary & {
   expiresAt: string, paymentState: string, address: Destination,
   items: { sku: string, name: string, quantity: number, unitPricePaise: number }[],
+  shipment?: { trackingCode: string, shippedAt: string, deliveredAt?: string, returnedAt?: string } | null,
   events: { eventType: string, occurredAt: string }[]
 }
 
-function auth(token: string, method = 'GET', body?: object): RequestInit {
+export function auth(token: string, method = 'GET', body?: object): RequestInit {
   return {
     method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}),
@@ -23,7 +24,7 @@ function explain(e: unknown) {
   return 'Request could not be confirmed. Retry the same request or check your order history.'
 }
 
-const titleCase = (state: string) => state.toLowerCase().replaceAll('_', ' ')
+export const titleCase = (state: string) => state.toLowerCase().replaceAll('_', ' ')
 
 export function Checkout({ token, version, subtotal, onOrder }: {
   token: string, version: number, subtotal: number, onOrder: (id: string) => void
@@ -151,6 +152,13 @@ export function OrderHistory({ token, initialId }: { token: string, initialId?: 
       <p>Payment: {titleCase(order.paymentState)}</p>
       <ul>{order.items.map(line => <li key={line.sku}>{line.name} × {line.quantity} · {price(line.quantity * line.unitPricePaise)}</li>)}</ul>
       <p>{order.address.recipient} · {order.address.street}, {order.address.city}, {order.address.region} {order.address.pin}</p>
+      {order.shipment && <section className="grid gap-1">
+        <h3 className="font-semibold">Shipment tracking</h3>
+        <p className="break-all">Tracking code: {order.shipment.trackingCode}</p>
+        <p>Dispatched: {new Date(order.shipment.shippedAt).toLocaleString()}</p>
+        {order.shipment.deliveredAt && <p>Delivered: {new Date(order.shipment.deliveredAt).toLocaleString()}</p>}
+        {order.shipment.returnedAt && <p>Returned: {new Date(order.shipment.returnedAt).toLocaleString()}</p>}
+      </section>}
       {order.state === 'AWAITING_PAYMENT' && <>
         <p>Reservation expires {new Date(order.expiresAt).toLocaleString()}.</p>
         {order.paymentState === 'NOT_STARTED' ? <>
@@ -162,6 +170,8 @@ export function OrderHistory({ token, initialId }: { token: string, initialId?: 
           <button disabled={busy} onClick={() => action('/payment/completion', 'REJECTED')}>Resolve payment as rejected</button>
         </>}
       </>}
+      {order.state === 'AWAITING_PAYMENT' && <button disabled={busy} className="outline-btn" onClick={() => action('/cancel')}>Cancel unpaid order</button>}
+      {order.state === 'DELIVERED' && <button disabled={busy} className="outline-btn" onClick={() => action('/return')}>Request return</button>}
       {order.state === 'PAID' && <button disabled={busy} className="outline-btn" onClick={() => action('/refund')}>Simulate cancellation and refund</button>}
       <h3 className="font-semibold">Activity</h3>
       <ul className="grid gap-2">{order.events.map((event, i) => <li key={i} className="border-b border-black/15 pb-2">

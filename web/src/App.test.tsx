@@ -141,3 +141,44 @@ test('retries an uncertain order placement using the original idempotency key', 
   expect(fetchApi.mock.calls[1][1].body).toBe(fetchApi.mock.calls[2][1].body)
   expect(onOrder).toHaveBeenCalledWith(order.id)
 })
+
+test('operator dashboard handles empty orders, service failure and forbidden access', async () => {
+  const { Admin } = await import('./Admin')
+  fetchApi.mockResolvedValueOnce(json([])).mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json({}, 403))
+  const user = userEvent.setup()
+  render(<Admin token={crypto.randomUUID()} />)
+  await screen.findByText('No orders on this page.')
+  await user.click(screen.getByText('Refresh'))
+  await screen.findByText(/Unable to complete/)
+  await user.click(screen.getByText('Refresh'))
+  await screen.findByText(/Operator access required/)
+})
+
+test('operator edits product and stock with server versions', async () => {
+  const { Admin } = await import('./Admin')
+  const stock = { sku: pen.sku, onHand: 10, reserved: 2, available: 8, version: 4 }
+  fetchApi.mockImplementation(async (url, options) => {
+    if (options.method === 'PUT') return json({})
+    if (url.includes('/admin/orders')) return json([])
+    if (url.includes('/products?')) return json(page)
+    if (url.includes('/admin/inventory')) return json(stock)
+    return json(pen)
+  })
+  const user = userEvent.setup()
+  render(<Admin token={crypto.randomUUID()} />)
+  await user.click(screen.getByText('Products & inventory'))
+  await user.click(await screen.findByText(/Ballpoint pen/))
+  await screen.findByText('Reserved: 2 · Available: 8')
+  await user.clear(screen.getByLabelText('Unit price (paise)'))
+  await user.type(screen.getByLabelText('Unit price (paise)'), '2000')
+  await user.click(screen.getByText('Save product'))
+  await screen.findByText('Reserved: 2 · Available: 8')
+  await user.clear(screen.getByLabelText('On hand'))
+  await user.type(screen.getByLabelText('On hand'), '20')
+  await user.click(screen.getByText('Save stock'))
+  const writes = fetchApi.mock.calls.filter(([, options]) => options.method === 'PUT')
+  expect(writes.map(([url, options]) => [url, JSON.parse(String(options.body))])).toEqual([
+    ['/api/v1/admin/products/PEN-01', { name: pen.name, category: pen.category, unitPricePaise: 2000, version: 0 }],
+    ['/api/v1/admin/inventory/PEN-01', { onHand: 20, version: 4 }],
+  ])
+})
