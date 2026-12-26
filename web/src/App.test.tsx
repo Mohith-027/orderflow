@@ -2,8 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from './App'
-import { Checkout } from './Checkout'
+import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
+import { ShoppingAssistant } from './ShoppingAssistant'
+import { PolicySupport } from './PolicySupport'
+import { OperationsAssistant } from './OperationsAssistant'
 
 const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
 const page = { items: [pen], total: 1, page: 0, size: 12 }
@@ -197,4 +200,87 @@ test('notification feed retries network errors and links to an order', async () 
   await user.click(screen.getByText('Refresh notifications'))
   await user.click(await screen.findByText('order shipped'))
   expect(openOrder).toHaveBeenCalledWith(id)
+})
+
+test('shopping assistant recovers from an outage and opens a grounded result', async () => {
+  const token = crypto.randomUUID()
+  const openProduct = vi.fn()
+  fetchApi.mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json({ products: [pen] }))
+  const user = userEvent.setup()
+
+  render(<ShoppingAssistant token={token} openProduct={openProduct} />)
+  await user.type(screen.getByLabelText('What are you looking for?'), 'a low-cost pen')
+  await user.click(screen.getByRole('button', { name: 'Find products' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('assistant is unavailable')
+  await user.click(screen.getByRole('button', { name: 'Find products' }))
+  await user.click(await screen.findByRole('button', { name: /Ballpoint pen.*₹15.75/ }))
+
+  expect(openProduct).toHaveBeenCalledWith('PEN-01')
+  expect(fetchApi.mock.calls[1]).toMatchObject(['/api/v1/me/assistant/recommendations', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ question: 'a low-cost pen' }),
+  }])
+})
+
+test('order explanation can fail while the recorded activity remains visible', async () => {
+  const id = crypto.randomUUID()
+  const token = crypto.randomUUID()
+  const occurredAt = '2026-12-26T10:00:00Z'
+  const event = { eventType: 'PAYMENT_TIMEOUT', occurredAt }
+  fetchApi.mockResolvedValueOnce(json({
+    id, state: 'AWAITING_PAYMENT', paymentState: 'PENDING', subtotalPaise: 12500, expiresAt: occurredAt,
+    items: [], address: { recipient: 'Demo', street: 'Example Lane', city: 'Demo', region: 'Demo', pin: '500001' },
+    events: [event],
+  })).mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json({
+    summary: 'The order is awaiting payment confirmation.', highlight: 'The initial payment response timed out.',
+    evidence: event,
+  }))
+  const user = userEvent.setup()
+  render(<OrderHistory token={token} initialId={id} />)
+  const button = await screen.findByRole('button', { name: 'Explain order status' })
+  await user.click(button)
+  await screen.findByText(/assistant is unavailable/)
+  expect(screen.getByText('payment timeout')).toBeTruthy()
+  await user.click(button)
+  await screen.findByText(/initial payment response timed out/)
+  expect(fetchApi.mock.calls[2]).toMatchObject(['/api/v1/me/orders/' + id + '/explanation', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token },
+  }])
+})
+
+test('operations summary submits the selected window and renders stock evidence', async () => {
+  const token = crypto.randomUUID()
+  fetchApi.mockResolvedValueOnce(json({
+    focus: 'INVENTORY', salesSummary: 'Seven simulated orders.', inventorySummary: 'One SKU is out of stock.',
+    evidence: { from: '2026-11-26T10:00:00Z', asOf: '2026-12-26T10:00:00Z',
+      lowStockItems: [{ sku: 'PEN-01', available: 0 }] },
+  }))
+  const user = userEvent.setup()
+  render(<OperationsAssistant token={token} />)
+  await user.selectOptions(screen.getByLabelText('Sales window'), '30')
+  await user.click(screen.getByRole('button', { name: 'Summarise operations' }))
+  expect(await screen.findByText('PEN-01 · 0 available')).toBeTruthy()
+  expect(fetchApi.mock.calls[0]).toMatchObject(['/api/v1/admin/assistant/operations?days=30', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token },
+  }])
+})
+
+test('policy support shows source evidence and abstains without a citation', async () => {
+  fetchApi.mockResolvedValueOnce(json({ answer: "I couldn't find an applicable policy passage.", sources: [] }))
+    .mockResolvedValueOnce(json({ answer: 'Returns are requested after delivery.', sources: [
+      { id: 'return-eligibility', title: 'Return eligibility', passage: 'Returns are requested after delivery.' },
+    ] }))
+  const user = userEvent.setup()
+  render(<PolicySupport token={crypto.randomUUID()} />)
+  const input = screen.getByLabelText('Ask about a policy')
+  const submit = screen.getByRole('button', { name: 'Find policy answer' })
+  await user.type(input, 'Is there a helicopter policy?')
+  await user.click(submit)
+  await screen.findByText(/couldn't find an applicable policy passage/)
+  expect(screen.queryByText(/Source ·/)).toBeNull()
+  await user.clear(input)
+  await user.type(input, 'When can I return an order?')
+  await user.click(submit)
+  expect(await screen.findByText('Source · Return eligibility')).toBeTruthy()
 })

@@ -173,6 +173,7 @@ export function OrderHistory({ token, initialId }: { token: string, initialId?: 
       {order.state === 'AWAITING_PAYMENT' && <button disabled={busy} className="outline-btn" onClick={() => action('/cancel')}>Cancel unpaid order</button>}
       {order.state === 'DELIVERED' && <button disabled={busy} className="outline-btn" onClick={() => action('/return')}>Request return</button>}
       {order.state === 'PAID' && <button disabled={busy} className="outline-btn" onClick={() => action('/refund')}>Simulate cancellation and refund</button>}
+      <OrderExplanation key={id} token={token} orderId={id} />
       <h3 className="font-semibold">Activity</h3>
       <ul className="grid gap-2">{order.events.map((event, i) => <li key={i} className="border-b border-black/15 pb-2">
         <span className="capitalize">{titleCase(event.eventType)}</span>
@@ -180,4 +181,47 @@ export function OrderHistory({ token, initialId }: { token: string, initialId?: 
       </li>)}</ul>
     </> : !error && <p role="status">Loading order…</p>)}
   </div>
+}
+
+type Explanation = {
+  summary: string
+  highlight?: string
+  evidence?: { eventType: string, occurredAt: string }
+}
+
+function OrderExplanation({ token, orderId }: { token: string, orderId: string }) {
+  const [result, setResult] = useState<Explanation>()
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
+  const active = useRef<AbortController>(null)
+  useEffect(() => () => active.current?.abort(), [])
+
+  async function load() {
+    if (status === 'pending') return
+    const controller = new AbortController()
+    active.current = controller
+    setStatus('pending')
+    setResult(undefined)
+    try {
+      const response = await request<Explanation>('me/orders/' + encodeURIComponent(orderId) + '/explanation',
+        { ...auth(token, 'POST'), signal: controller.signal })
+      if (!controller.signal.aborted) {
+        setResult(response)
+        setStatus('idle')
+      }
+    } catch {
+      if (!controller.signal.aborted) setStatus('failed')
+    }
+  }
+
+  return <section className="grid gap-2">
+    <button className="outline-btn" disabled={status === 'pending'} onClick={load}>Explain order status</button>
+    {status === 'pending' && <p role="status">Reviewing order activity…</p>}
+    {status === 'failed' && <p role="status">The assistant is unavailable. Order activity is shown below.</p>}
+    {result && <div aria-live="polite">
+      <p>{result.summary}</p>
+      {result.evidence && result.highlight && <p>{result.highlight}{' '}
+        <time dateTime={result.evidence.occurredAt}>{new Date(result.evidence.occurredAt).toLocaleString()}</time>
+      </p>}
+    </div>}
+  </section>
 }

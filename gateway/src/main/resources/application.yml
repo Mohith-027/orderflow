@@ -41,6 +41,17 @@ spring:
                   args:
                     name: orderflow-api
                     fallbackUri: forward:/gateway-unavailable
+            - id: orderflow-assistant
+              uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}
+              predicates:
+                - Path=/api/v1/me/assistant/**,/api/v1/me/orders/*/explanation,/api/v1/admin/assistant/**
+              metadata:
+                response-timeout: 20000
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: orderflow-assistant
+                    fallbackUri: forward:/gateway-unavailable
             - id: orderflow-health
               uri: ${ORDERFLOW_API_URL:http://127.0.0.1:8080}
               predicates:
@@ -71,3 +82,5 @@ resilience4j:
     instances:
       orderflow-api:
         timeoutDuration: 10s
+      orderflow-assistant:
+        timeoutDuration: 20s

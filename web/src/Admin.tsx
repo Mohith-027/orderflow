@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, price, request, type Product, type Results } from './api'
 import { auth, titleCase, type Order, type Summary } from './Checkout'
 
+import { OperationsAssistant } from './OperationsAssistant'
+
 type Stock = { sku: string, onHand: number, reserved: number, available: number, version: number }
 
 function message(error: unknown) {
@@ -13,6 +15,7 @@ function message(error: unknown) {
 }
 
 export function Admin({ token }: { token: string }) {
+  const [showAssistant, setShowAssistant] = useState(false)
   const [tab, setTab] = useState<'orders' | 'products'>('orders')
   const [page, setPage] = useState(0)
   const [selection, setSelection] = useState('')
@@ -92,6 +95,10 @@ export function Admin({ token }: { token: string }) {
       <button className="outline-btn" disabled={busy} aria-pressed={tab === 'products'} onClick={() => switchTo('products')}>Products & inventory</button>
       <button disabled={busy} onClick={() => setReload(n => n + 1)}>Refresh</button>
     </div>
+    <button className="outline-btn" aria-expanded={showAssistant} onClick={() => setShowAssistant(open => !open)}>
+      Operations assistant
+    </button>
+    {showAssistant && <OperationsAssistant token={token} />}
     {selection && <button disabled={busy} onClick={() => setSelection('')}>Back to list</button>}
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Loading operator data…</p>}
