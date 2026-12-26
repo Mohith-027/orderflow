@@ -61,4 +61,5 @@ jobs:
           # The local Community instance analyses the checked-out snapshot as its main branch.
           env -u GITHUB_ACTIONS -u GITHUB_EVENT_NAME -u GITHUB_EVENT_PATH \
             -u GITHUB_HEAD_REF -u GITHUB_BASE_REF -u GITHUB_REF -u GITHUB_REF_NAME \
-            ./gradlew --no-daemon sonar -Dsonar.scanner.skipJreProvisioning=true
+            ./gradlew --no-daemon sonar -Dsonar.scanner.skipJreProvisioning=true \
+              -Dsonar.scm.revision="$GITHUB_SHA"
