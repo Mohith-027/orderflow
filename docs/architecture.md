@@ -3,7 +3,8 @@
 ```mermaid
 flowchart TD
     Browser["React storefront"] --> Proxy["Same-origin HTTP proxy"]
-    Proxy --> API["Spring Boot API"]
+    Proxy --> Gateway["Spring Cloud Gateway"]
+    Gateway --> API["Spring Boot API"]
     API --> Database["PostgreSQL"]
     API --> Cache["Optional Redis cart cache"]
     Database --> Relay["Outbox relay in the API process"]
@@ -14,7 +15,7 @@ flowchart TD
 
 Accounts authenticate bearer tokens and resolve the current role. Catalogue reads and checkout use server-owned prices in integer paise. Cart and inventory changes are written to PostgreSQL. The Redis snapshot cache is optional. Order creation reserves inventory and records an idempotency key. Simulated payment resolution and fulfilment transitions update the order, its audit history and the transactional outbox.
 
-All application modules run in one JVM. PostgreSQL is the system of record. Kafka separates asynchronous notification delivery from the request transaction, and the consumer deduplicates events in PostgreSQL. The browser uses a single origin. See the [checkout contract](checkout.md), [fulfilment transitions](fulfilment.md) and [outbox contract](events.md).
+The application modules run in one API JVM. The separate [Spring Cloud Gateway](gateway.md) provides the HTTP edge. PostgreSQL is the system of record. Kafka separates asynchronous notification delivery from the request transaction, and the consumer deduplicates events in PostgreSQL. The browser uses a single origin. See the [checkout contract](checkout.md), [fulfilment transitions](fulfilment.md) and [outbox contract](events.md).
 
 | Failure | Recovery |
 | --- | --- |

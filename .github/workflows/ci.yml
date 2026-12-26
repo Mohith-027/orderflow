@@ -94,7 +94,7 @@ jobs:
           compose=(docker compose -f compose.yaml -f compose.app.yaml --profile cache --profile events)
           cleanup() {
             local status=$?
-            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront kafka; fi
+            if [ "$status" -ne 0 ]; then "${compose[@]}" logs api storefront gateway kafka; fi
             "${compose[@]}" down -v
           }
           trap cleanup EXIT
@@ -104,3 +104,20 @@ jobs:
           "${compose[@]}" exec -T postgres psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 -c "UPDATE accounts SET role='ADMIN' WHERE email='operator@example.test'"
           npm --prefix web ci --ignore-scripts
           npm --prefix web run smoke
+
+          # The signing-key route is available only on the private API listener.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/internal/jwks")" = 404
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/me/orders")" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer invalid' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/me/orders")" = 401
+          # Saturate the shared login budget with synthetic malformed requests.
+          statuses="$(seq 1 40 | xargs -P 20 -I % curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/auth/login")"
+          grep -qx 429 <<< "$statuses"
+          "${compose[@]}" stop api
+          for attempt in {1..7}; do
+            code="$(curl -sS -o /tmp/orderflow-outage.json -w '%{http_code}' "$ORDERFLOW_SMOKE_ORIGIN/api/v1/products")"
+            test "$code" = 503
+            grep -Fq 'The OrderFlow API is unavailable' /tmp/orderflow-outage.json
+          done
+          "${compose[@]}" start api
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$ORDERFLOW_SMOKE_ORIGIN/actuator/health"
+          curl -fsS "$ORDERFLOW_SMOKE_ORIGIN/api/v1/products" > /dev/null
