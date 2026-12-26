@@ -38,7 +38,9 @@ OrderFlow starts as a Spring Boot application organised by feature. The full-sta
 - [x] Propagate [OpenTelemetry trace context](observability.md#checkout-traces) from HTTP requests across the outbox and Kafka delivery.
 - [x] Verify [catalogue search indexes against a 50,001-product synthetic fixture](observability.md#catalogue-query-plans).
 - [x] Publish [core Java line coverage in CI](testing.md) and track the 90% goal.
-- [ ] Extend JUnit, Mockito, Testcontainers and Cucumber coverage and add SonarQube checks.
+- [x] Extend [JUnit, Mockito, Testcontainers and Cucumber coverage](testing.md#payment-recovery-scenarios).
+- [x] Configure the [local SonarQube quality gate](testing.md#local-sonarqube-quality-gate).
+- [ ] Run the SonarQube quality gate against a local server and record the result.
 - [x] Supply [full-stack Docker setup and local startup recovery instructions](containers.md).
 - [x] Supply opt-in [OpenAPI/Swagger, architecture and recovery docs](architecture.md) and a [deployment guide for EC2, RDS and S3](aws-deployment.md) with local verification and live deployment status.
 - [x] Verify the clean browser journey with AI disabled, including customer checkout, operator dispatch, customer tracking, rejected payments, retries after a lost response and refunds.
