@@ -62,3 +62,45 @@ Testcontainers exercises real pgvector retrieval with stubbed embeddings and
 chat. The suite does not check live model quality. On the container gateway, AI routes
 have a separate circuit breaker so timeouts do not consume the checkout route's
 failure budget.
+
+## Browser acceptance with local models
+
+Use a disposable, freshly seeded database for each run. Install the default
+chat and embedding models in Ollama, start the API on port 8080 with
+`postgres,ai-local,ai-rag`, and index the policies as described above. Export
+`ORDERFLOW_SMOKE_ADMIN_EMAIL` and `ORDERFLOW_SMOKE_ADMIN_PASSWORD` for the
+synthetic operator. Build the storefront before running the smoke test.
+
+```sh
+npm --prefix web ci --ignore-scripts
+npm --prefix web run build
+ORDERFLOW_SMOKE_ASSISTANT=live npm --prefix web run smoke
+```
+
+The live run checks the notebook recommendation and price, a cited return
+policy, the pending-payment explanation and the operator's sales and inventory
+summary. It continues through payment recovery, rejection, checkout retry
+after a lost response, delivery, tracking, a return and a simulated refund.
+
+Repeat with the same API profiles and Ollama stopped, using a fresh database
+and `ORDERFLOW_SMOKE_ASSISTANT=unavailable`. The script checks the visible
+fallbacks while completing the same customer and operator journeys. Restart
+with only `postgres` and leave `ORDERFLOW_SMOKE_ASSISTANT` unset for the
+AI-disabled baseline. See the [storefront setup](../README.md#storefront) for
+the browser executable and preview server options.
+
+### Acceptance evidence · 26 December 2026
+
+| Check | Result |
+| --- | --- |
+| Local Chromium, fresh PostgreSQL 17 with pgvector and Ollama | All four assistant flows passed with real `qwen2.5:1.5b` chat and `nomic-embed-text` embeddings. |
+| Local Chromium during an Ollama outage | All four assistant fallbacks appeared. Checkout and fulfilment passed, including retry after a lost checkout response. |
+| Local Chromium with the PostgreSQL profile alone | The customer and operator checkout, delivery, tracking, return and refund journeys passed. |
+| Java 21 and the Gradle wrapper | Sample and selected PostgreSQL assistant integration tests passed. The assistant integration tests use stubbed models. |
+| Storefront checks | All 13 Vitest tests passed with stubbed HTTP responses. The TypeScript and Vite production build passed. |
+| [GitHub Actions on the assistant release](https://github.com/Mohith-027/orderflow/actions/runs/51986212996) | PostgreSQL, Redis, Kafka, browser and container suites passed. Coverage across the tracked core Java classes was 97.7% (297/304 lines). |
+
+The local browser runs used a direct API connection and simulated payments.
+The container CI run exercised the gateway, Kafka notifications, tracing and
+load with AI disabled. Live model output was verified with the bundled
+synthetic catalogue and policy corpus.
