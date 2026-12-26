@@ -89,18 +89,5 @@ with only `postgres` and leave `ORDERFLOW_SMOKE_ASSISTANT` unset for the
 AI-disabled baseline. See the [storefront setup](../README.md#storefront) for
 the browser executable and preview server options.
 
-### Acceptance evidence · 26 December 2026
-
-| Check | Result |
-| --- | --- |
-| Local Chromium, fresh PostgreSQL 17 with pgvector and Ollama | All four assistant flows passed with real `qwen2.5:1.5b` chat and `nomic-embed-text` embeddings. |
-| Local Chromium during an Ollama outage | All four assistant fallbacks appeared. Checkout and fulfilment passed, including retry after a lost checkout response. |
-| Local Chromium with the PostgreSQL profile alone | The customer and operator checkout, delivery, tracking, return and refund journeys passed. |
-| Java 21 and the Gradle wrapper | Sample and selected PostgreSQL assistant integration tests passed. The assistant integration tests use stubbed models. |
-| Storefront checks | All 13 Vitest tests passed with stubbed HTTP responses. The TypeScript and Vite production build passed. |
-| [GitHub Actions on the assistant release](https://github.com/Mohith-027/orderflow/actions/runs/51986212996) | PostgreSQL, Redis, Kafka, browser and container suites passed. Coverage across the tracked core Java classes was 97.7% (297/304 lines). |
-
-The local browser runs used a direct API connection and simulated payments.
-The container CI run exercised the gateway, Kafka notifications, tracing and
-load with AI disabled. Live model output was verified with the bundled
-synthetic catalogue and policy corpus.
+See the [release verification](release-verification.md#test-evidence) for recorded
+results from the live, unavailable and disabled runs.
