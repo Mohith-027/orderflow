@@ -29,3 +29,13 @@ current order state and up to 12 known activity events with timestamps. The
 server supplies the status text and renders any selected event from the
 recorded timeline. If the model supplies no valid citation, the response shows
 only the current state. The original activity remains available during an outage.
+
+## Operator sales and stock summaries
+
+From the admin dashboard, open **Operations assistant** and choose a sales
+window. The report counts orders placed in that window and uses their latest
+simulated payment state. Gross includes captured payments, including those
+later refunded. Net subtracts those refunds. Inventory is a point-in-time
+snapshot. Low stock means one to five units are available after reservations.
+The model selects which section to show first. All totals and stock rows come
+from one repeatable-read report, with no customer identities or addresses.

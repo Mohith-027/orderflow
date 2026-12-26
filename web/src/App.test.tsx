@@ -5,6 +5,7 @@ import { App } from './App'
 import { Checkout, OrderHistory } from './Checkout'
 import { Cart } from './Cart'
 import { ShoppingAssistant } from './ShoppingAssistant'
+import { OperationsAssistant } from './OperationsAssistant'
 
 const pen = { sku: 'PEN-01', name: 'Ballpoint pen', unitPricePaise: 1575, category: 'stationery', version: 0 }
 const page = { items: [pen], total: 1, page: 0, size: 12 }
@@ -243,6 +244,23 @@ test('order explanation can fail while the recorded activity remains visible', a
   await user.click(button)
   await screen.findByText(/initial payment response timed out/)
   expect(fetchApi.mock.calls[2]).toMatchObject(['/api/v1/me/orders/' + id + '/explanation', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token },
+  }])
+})
+
+test('operations summary submits the selected window and renders stock evidence', async () => {
+  const token = crypto.randomUUID()
+  fetchApi.mockResolvedValueOnce(json({
+    focus: 'INVENTORY', salesSummary: 'Seven simulated orders.', inventorySummary: 'One SKU is out of stock.',
+    evidence: { from: '2026-11-26T10:00:00Z', asOf: '2026-12-26T10:00:00Z',
+      lowStockItems: [{ sku: 'PEN-01', available: 0 }] },
+  }))
+  const user = userEvent.setup()
+  render(<OperationsAssistant token={token} />)
+  await user.selectOptions(screen.getByLabelText('Sales window'), '30')
+  await user.click(screen.getByRole('button', { name: 'Summarise operations' }))
+  expect(await screen.findByText('PEN-01 · 0 available')).toBeTruthy()
+  expect(fetchApi.mock.calls[0]).toMatchObject(['/api/v1/admin/assistant/operations?days=30', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token },
   }])
 })
