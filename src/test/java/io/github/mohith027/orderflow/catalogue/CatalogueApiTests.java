@@ -33,6 +33,18 @@ class CatalogueApiTests extends PostgresApiSupport {
         mvc.perform(get("/api/v1/products/MISSING")).andExpect(status().isNotFound());
     }
 
+    @Test
+    void matchesSearchMetacharactersLiterallyInProductNames() throws Exception {
+        jdbc.update("insert into products(sku, name, unit_price_paise) values (?, ?, ?)",
+                "SEARCH-TEXT", "Demo 100%_!", 100);
+        for (String query : new String[] {"%", "_", "!", "100%_!"}) {
+            mvc.perform(get("/api/v1/products").param("q", query))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(1))
+                    .andExpect(jsonPath("$.items[0].sku").value("SEARCH-TEXT"));
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"size=101", "page=-1", "minPaise=5&maxPaise=1", "sort=role", "category=!"})
     void rejectsInvalidQueries(String query) throws Exception {

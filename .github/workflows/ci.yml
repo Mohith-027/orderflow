@@ -42,6 +42,8 @@ jobs:
           docker compose --profile cache --profile events up -d --wait postgres redis kafka
           docker compose exec -T postgres createdb -U orderflow orderflow_test
           ./gradlew --no-daemon clean build coreCoverage
+          docker compose exec -T postgres psql -U orderflow -d orderflow_test -v ON_ERROR_STOP=1 \
+            < ops/postgres/explain-catalogue.sql
           # Reset the disposable broker before switching from test DB to browser DB.
           docker compose --profile events rm -fsv kafka
           docker compose --profile events up -d --wait kafka
