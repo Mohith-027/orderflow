@@ -1,17 +1,23 @@
 package io.github.mohith027.orderflow.quote;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,6 +27,9 @@ class QuoteApiTests {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    Environment environment;
 
     @Test
     void calculatesAnInrQuoteFromCataloguePrices() throws Exception {
@@ -69,6 +78,25 @@ class QuoteApiTests {
                 .andExpect(status().is(422))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.detail").value("Unknown SKU UNKNOWN."));
+    }
+
+    @Test
+    void preservesCallerCorrelationIdOnValidationErrors() throws Exception {
+        String id = UUID.randomUUID().toString();
+        mvc.perform(post("/api/v1/quotes").header("X-Correlation-Id", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string("X-Correlation-Id", id));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "bad caller id"})
+    void assignsCorrelationIdBeforeSecurityRejectsRequests(String supplied) throws Exception {
+        int deniedStatus = environment.matchesProfiles("postgres") ? 401 : 403;
+        String generated = mvc.perform(get("/api/v1/me").header("X-Correlation-Id", supplied))
+                .andExpect(status().is(deniedStatus))
+                .andReturn().getResponse().getHeader("X-Correlation-Id");
+        assertEquals(generated, UUID.fromString(generated).toString());
     }
 
     ResultActions submit(String body) throws Exception {

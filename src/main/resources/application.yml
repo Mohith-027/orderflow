@@ -9,6 +9,10 @@ spring:
     problemdetails:
       enabled: true
 
+logging:
+  pattern:
+    level: "%5p [correlationId=%X{correlationId:-}]"
+
 management:
   health:
     redis:
